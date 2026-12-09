@@ -150,8 +150,11 @@ async function startScene(){
   try{
     const rep=await callAI([{role:'system',content:sysPrompt(c)},
       {role:'user',content:"(Lance la scène : écris le tout premier message de l'histoire, avec tes actions entre astérisques et tes dialogues, en respectant ta fiche et la situation de départ. Ne joue pas à ma place.)"}]);
+    if(hist(c.id).length){wait.remove();return;}
     wait.textContent=rep; setHist(c.id,[{role:'assistant',content:rep}]); addRegen();
-  }catch(e){wait.textContent='⚠️ '+e.message+' (reviens en arrière et réessaie)'}
+  }catch(e){
+    if(e.message==='ancienne demande ignorée'){wait.remove();return;}
+    wait.textContent='⚠️ '+e.message+' (reviens en arrière et réessaie)'}
 }
 
 async function reply(c,h,wait){
@@ -159,9 +162,14 @@ async function reply(c,h,wait){
   if(msgs[0]&&msgs[0].role==='assistant')msgs.unshift({role:'user',content:'(Début de la scène)'});
   try{
     const rep=await callAI([{role:'system',content:sysPrompt(c)},...msgs]);
-    wait.textContent=rep; h.push({role:'assistant',content:rep}); setHist(c.id,h);
-    addRegen(); updateMemory(c,h);
-  }catch(e){wait.textContent='⚠️ '+e.message; wait.classList.add('err'); addRegen();}
+    const cur=hist(c.id);
+    if(cur.length&&cur[cur.length-1].role==='assistant'){wait.remove();return;}
+    wait.textContent=rep; cur.push({role:'assistant',content:rep}); setHist(c.id,cur);
+    addRegen(); updateMemory(c,cur);
+  }catch(e){
+    if(e.message==='ancienne demande ignorée'){wait.remove();return;}
+    wait.textContent='⚠️ '+e.message; wait.classList.add('err'); addRegen();
+  }
 }
 
 async function send(){
