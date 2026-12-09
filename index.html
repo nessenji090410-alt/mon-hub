@@ -245,6 +245,23 @@ async function genChar(theme){
     $('fn').value=d.name||''; $('fe').value=d.emoji||'🎲'; $('fp').value=d.prompt||'';
   }catch(e){w.textContent='⚠️ '+e.message+' (reviens en arrière et réessaie)'}
 }
+  let reqGen=0, busy=false, hiddenBusy=false;
+const _callAI=callAI;
+callAI=async function(m){
+  const g=reqGen; busy=true;
+  try{const r=await _callAI(m); if(g!==reqGen)throw new Error('ancienne demande ignorée'); return r;}
+  finally{if(g===reqGen)busy=false;}
+};
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(busy)hiddenBusy=true; return;}
+  if(!hiddenBusy)return;
+  hiddenBusy=false; busy=false; reqGen++;
+  if(!current)return;
+  const h=hist(current.id);
+  openChat(current.id);
+  if(!h.length)startScene();
+  else if(h[h.length-1].role==='user')regen();
+});
   home();
 </script>
 </body>
