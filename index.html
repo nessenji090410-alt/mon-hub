@@ -79,13 +79,14 @@ function home(){
 }
 
 function editChar(id){
-  const c=chars.find(x=>x.id===id)||{id:'c'+Date.now(),name:'',emoji:'🙂',prompt:''};
+  const c=chars.find(x=>x.id===id)||{id:'c'+Date.now(),name:'',emoji:'🙂',prompt:'',greet:''};
   chrome(id?'Modifier':'Nouveau personnage',()=>id?openChat(id):home());
   main.innerHTML=`<label>Nom</label><input id="fn"><label>Emoji</label><input id="fe">
   <label>Personnalité, histoire, façon de parler, relation avec toi</label><textarea class="f" id="fp"></textarea>
+  <label>Premier message (facultatif : laisse vide pour que le perso lance la scène lui-même)</label><textarea class="f" id="fg"></textarea>
   <br><br><button id="fs">Enregistrer</button> ${id?'<button class="ghost" id="fd">Supprimer</button>':''}`;
-  $('fn').value=c.name; $('fe').value=c.emoji; $('fp').value=c.prompt;
-  $('fs').onclick=()=>{c.name=$('fn').value.trim()||'Sans nom'; c.emoji=$('fe').value.trim()||'🙂'; c.prompt=$('fp').value;
+  $('fn').value=c.name; $('fe').value=c.emoji; $('fp').value=c.prompt; $('fg').value=c.greet||'';
+  $('fs').onclick=()=>{c.name=$('fn').value.trim()||'Sans nom'; c.emoji=$('fe').value.trim()||'🙂'; c.prompt=$('fp').value; c.greet=$('fg').value.trim();
     if(!chars.includes(c))chars.push(c); saveChars(); openChat(c.id)};
   if(id)$('fd').onclick=()=>{if(confirm('Supprimer '+c.name+' et tout son historique ?')){
     chars=chars.filter(x=>x!==c); saveChars(); ['h_','m_','mi_'].forEach(p=>localStorage.removeItem(p+c.id)); home()}};
@@ -94,11 +95,22 @@ function editChar(id){
 function openChat(id){
   current=chars.find(c=>c.id===id);
   chrome(current.emoji+' '+current.name,home,true);
-  hist(id).forEach(m=>bubble(m.role,m.content));
+  const h=hist(id);
+  if(!h.length){
+    if(current.greet){setHist(id,[{role:'assistant',content:current.greet}]); bubble('assistant',current.greet);}
+    else{const b=document.createElement('button'); b.id='startBtn'; b.textContent='▶️ Lancer la scène';
+      b.style.cssText='display:block;margin:24px auto'; b.onclick=startScene; main.appendChild(b);}
+    return;
+  }
+  h.forEach(m=>bubble(m.role,m.content));
 }
 function bubble(role,text){
   const d=document.createElement('div'); d.className='msg '+(role==='user'?'me':'ai');
   d.textContent=text; main.appendChild(d); main.scrollTop=main.scrollHeight; return d;
+}
+
+function sysPrompt(c){
+  return `${c.prompt}\n\nTu es ${c.name}. Reste toujours dans ton personnage. Ne joue jamais à ma place.\n\nTes souvenirs de vos échanges passés :\n${mem(c.id)||'(aucun, c\'est le tout début de votre histoire)'}`;
 }
 
 async function callAI(messages){
@@ -112,14 +124,25 @@ async function callAI(messages){
   return j.choices[0].message.content;
 }
 
+async function startScene(){
+  const c=current; main.innerHTML=''; const wait=bubble('assistant','…');
+  try{
+    const rep=await callAI([{role:'system',content:sysPrompt(c)},
+      {role:'user',content:"(Lance la scène : écris le tout premier message de l'histoire, avec tes actions entre astérisques et tes dialogues, en respectant ta fiche et la situation de départ. Ne joue pas à ma place.)"}]);
+    wait.textContent=rep; setHist(c.id,[{role:'assistant',content:rep}]);
+  }catch(e){wait.textContent='⚠️ '+e.message+' (reviens en arrière et réessaie)'}
+}
+
 async function send(){
   const t=$('input').value.trim(); if(!t||!current)return;
   $('input').value='';
+  const sb=$('startBtn'); if(sb)sb.remove();
   const c=current, h=hist(c.id); h.push({role:'user',content:t}); setHist(c.id,h); bubble('user',t);
   const wait=bubble('assistant','…');
-  const sys=`${c.prompt}\n\nTu es ${c.name}. Reste toujours dans ton personnage et réponds comme dans une vraie conversation par messages.\n\nTes souvenirs de vos échanges passés :\n${mem(c.id)||'(aucun, c\'est votre première conversation)'}`;
+  const msgs=h.slice(-RECENT);
+  if(msgs[0].role==='assistant')msgs.unshift({role:'user',content:'(Début de la scène)'});
   try{
-    const rep=await callAI([{role:'system',content:sys},...h.slice(-RECENT)]);
+    const rep=await callAI([{role:'system',content:sysPrompt(c)},...msgs]);
     wait.textContent=rep; h.push({role:'assistant',content:rep}); setHist(c.id,h);
     updateMemory(c,h);
   }catch(e){wait.textContent='⚠️ '+e.message}
