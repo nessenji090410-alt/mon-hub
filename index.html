@@ -262,6 +262,17 @@ document.addEventListener('visibilitychange',()=>{
   if(!h.length)startScene();
   else if(h[h.length-1].role==='user')regen();
 });
+  const _memView=$('memBtn').onclick;
+$('memBtn').onclick=()=>{
+  _memView();
+  const c=current, b=document.createElement('button');
+  b.className='ghost'; b.textContent='📋 Copier la conversation'; b.style.cssText='display:block;margin-top:12px';
+  b.onclick=()=>{
+    const t=hist(c.id).map(m=>(m.role==='user'?'Moi':c.name)+' : '+m.content).join('\n\n');
+    navigator.clipboard.writeText(t).then(()=>{b.textContent='✅ Conversation copiée !'}).catch(()=>alert('Copie impossible, réessaie'));
+  };
+  main.appendChild(b);
+};
   home();
 </script>
 </body>
