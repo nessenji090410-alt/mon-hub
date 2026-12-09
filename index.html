@@ -147,13 +147,20 @@ Tes souvenirs de vos échanges passés :\n${mem(c.id)||'(aucun, c\'est le tout d
 async function callAI(messages){
   const key=S.get('key',''), model=S.get('model','');
   if(!key||!model)throw new Error('Ajoute ta clé API et le modèle dans ⚙️');
-  const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',
-    headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
-    body:JSON.stringify(messages[0].role==='system'
-      ?{model,messages,temperature:0.9,frequency_penalty:0.4,presence_penalty:0.3,repetition_penalty:1.08,min_p:0.05}
-      :{model,messages})});
-  const j=await r.json().catch(()=>({}));
-  if(!r.ok||!j.choices||!j.choices[0])throw new Error(j.error?.message||'Le modèle n\'a pas répondu, réessaie dans un instant');
+  const extra=messages[0].role==='system'?{temperature:0.9,frequency_penalty:0.4,presence_penalty:0.3,repetition_penalty:1.08,min_p:0.05}:{};
+  const go=async body=>{
+    const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',
+      headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
+      body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({}));
+    return {ok:r.ok&&j.choices&&j.choices[0],j};
+  };
+  let {ok,j}=await go({model,messages,...extra});
+  if(!ok&&Object.keys(extra).length)({ok,j}=await go({model,messages,temperature:0.9}));
+  if(!ok){
+    let raw=j.error?.metadata?.raw; if(raw&&typeof raw!=='string')raw=JSON.stringify(raw);
+    throw new Error((j.error?.message||'Le modèle n\'a pas répondu, réessaie dans un instant')+(raw?' — '+raw.slice(0,200):''));
+  }
   return j.choices[0].message.content||'(réponse vide, réessaie)';
 }
 
