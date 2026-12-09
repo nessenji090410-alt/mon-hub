@@ -209,7 +209,19 @@ $('setBtn').onclick=()=>{
     for(const k in d)localStorage.setItem(k,d[k]); chars=S.get('chars',chars); home()})};
 };
 
-$('send').onclick=send;
+$('send').onclick=send;main.addEventListener('click',e=>{
+  const el=e.target.closest('.me'); if(!el||!current)return;
+  const n=[...main.querySelectorAll('.me')].indexOf(el);
+  const h=hist(current.id); let k=-1,idx=-1;
+  for(let i=0;i<h.length;i++){if(h[i].role==='user'){k++; if(k===n){idx=i;break;}}}
+  if(idx<0)return;
+  if(!confirm('Modifier ce message ? Il revient dans la zone de texte, et tout ce qui suit sera effacé.'))return;
+  $('input').value=h[idx].content;
+  setHist(current.id,h.slice(0,idx));
+  if(S.get('mi_'+current.id,0)>idx)S.set('mi_'+current.id,idx);
+  openChat(current.id);
+  $('input').focus();
+});
 home();
 </script>
 </body>
