@@ -222,7 +222,30 @@ $('send').onclick=send;main.addEventListener('click',e=>{
   openChat(current.id);
   $('input').focus();
 });
-home();
+const THEMES=['Dark romance','Amour interdit','Rencontre par hasard','Rencontre imposée','Surprise totale'];
+const _home=home;
+home=function(){
+  _home();
+  const b=document.createElement('button'); b.className='ghost'; b.textContent='🎲 Perso surprise';
+  b.style.cssText='width:100%;margin-top:10px'; b.onclick=surprise; main.appendChild(b);
+};
+function surprise(){
+  chrome('🎲 Perso surprise',home);
+  main.innerHTML='<label>Choisis un thème</label>';
+  THEMES.forEach(t=>{const b=document.createElement('button'); b.textContent=t;
+    b.style.cssText='display:block;width:100%;margin:8px 0'; b.onclick=()=>genChar(t); main.appendChild(b);});
+}
+async function genChar(theme){
+  main.innerHTML=''; const w=bubble('assistant','Création de ton perso en cours… (ça peut prendre un moment)');
+  const ex=chars.length?chars[chars.length-1].prompt:'';
+  try{
+    const txt=await callAI([{role:'user',content:`Tu crées des personnages pour mon appli d'histoires romantiques interactives. Invente un NOUVEAU personnage masculin original. Thème : ${theme}. Style : romance intense, tension, relation qui évolue lentement, dans l'esprit de cet exemple :\n\n${ex}\n\nNe ressemble pas à ces persos existants : ${chars.map(c=>c.name).join(', ')}.\n\nLa fiche suit ce plan : Identité / Physique / Caractère / Passé / Entourage / Vie quotidienne / Moi (je m'appelle Vanessa, je suis adulte : invente ma situation adaptée à l'histoire) / Situation de départ / Relation avec moi / Format (dialogues directs, actions et ambiance entre *astérisques*, il m'appelle Vanessa) / Règles (reste toujours dans le personnage, ne dis jamais que tu es une IA, ne joue jamais à ma place, rien ne se passe entre nous sans mon accord clair, la relation évolue très progressivement).\n\nRéponds UNIQUEMENT avec un objet JSON valide, sans aucun texte autour : {"name":"prénom","emoji":"un emoji","prompt":"la fiche complète, chaque partie séparée par \\n"}`}]);
+    let d; try{d=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1))}catch{d={name:'Nouveau perso',emoji:'🎲',prompt:txt}}
+    editChar();
+    $('fn').value=d.name||''; $('fe').value=d.emoji||'🎲'; $('fp').value=d.prompt||'';
+  }catch(e){w.textContent='⚠️ '+e.message+' (reviens en arrière et réessaie)'}
+}
+  home();
 </script>
 </body>
 </html>
