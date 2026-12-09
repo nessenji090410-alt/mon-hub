@@ -229,7 +229,7 @@ async function updateMemory(c,h){
   S.set('mi_'+c.id,h.length);
   const txt=h.slice(last).map(m=>(m.role==='user'?'Utilisateur':c.name)+' : '+m.content).join('\n');
   try{
-    const nm=await callAI([{role:'user',content:`Souvenirs actuels de ${c.name} :\n${mem(c.id)||'(aucun)'}\n\nDerniers échanges :\n${txt}\n\nRéécris la liste COMPLÈTE et à jour des souvenirs de ${c.name} : faits importants sur l'utilisateur (prénom, goûts, vie, projets), moments marquants, blagues récurrentes, état de votre relation. Liste à puces concise, 40 lignes max. Réponds uniquement avec la liste.`}]);
+    const nm=await callAI([{role:'user',content:`Souvenirs actuels de ${c.name} :\n${mem(c.id)||'(aucun)'}\n\nDerniers échanges :\n${txt}\n\nRéécris la liste COMPLÈTE et à jour des souvenirs de ${c.name}, classée en rubriques : ce qu'il sait de l'utilisateur (prénom, goûts, vie, caractère), qui est ${c.name} (situation, entourage), résumé de l'histoire en quelques étapes clés, état actuel de la relation et promesses faites, blagues récurrentes.\n\nRègles :\n- Note uniquement des faits importants et durables.\n- Ne note PAS les gestes, attitudes, manies ou façons de parler de ${c.name} (ce qu'il boit, fume, regarde, ses silences, ses postures, ses phrases répétées).\n- Ne note pas les heures, numéros de chambre, pourcentages et autres détails sans importance.\n- Vérifie que chaque fait est exact et attribué à la bonne personne.\n- 30 lignes max, phrases courtes.\n\nRéponds uniquement avec la liste.`}]);
     setMem(c.id,nm);
   }catch{S.set('mi_'+c.id,last)}
 }
