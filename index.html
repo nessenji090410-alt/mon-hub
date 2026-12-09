@@ -108,7 +108,8 @@ function openChat(id){
 function bubble(role,text){
   const d=document.createElement('div'); d.className='msg '+(role==='user'?'me':'ai');
   d.textContent=text; main.appendChild(d); main.scrollTop=main.scrollHeight; return d;
-}function addRegen(){
+}
+function addRegen(){
   const old=$('regenBtn'); if(old)old.remove();
   if(!current)return;
   const h=hist(current.id); if(!h.length)return;
@@ -131,7 +132,16 @@ async function regen(){
 }
 
 function sysPrompt(c){
-  return `${c.prompt}\n\nTu es ${c.name}. Reste toujours dans ton personnage. Ne joue jamais à ma place.\n\nTes souvenirs de vos échanges passés :\n${mem(c.id)||'(aucun, c\'est le tout début de votre histoire)'}`;
+  return `${c.prompt}\n\nTu es ${c.name}. Reste toujours dans ton personnage. Ne joue jamais à ma place.
+
+Règles d'écriture :
+- Ne recycle jamais les gestes, tics ou phrases de tes réponses précédentes (même geste répété, même juron, regarder par la fenêtre, attendre en silence, phrases solennelles du genre « pour la première fois de sa vie »). Chaque réponse apporte un geste, un détail ou une idée nouvelle.
+- Varie tes débuts et tes fins : ne commence pas toujours par l'heure ou la même action, ne termine pas toujours par une attente.
+- Réagis précisément à ce que je viens d'écrire, puis fais avancer l'histoire : prends des initiatives, raconte des choses sur toi, pose des questions, propose des choses, sans jamais décider à ma place.
+- Adapte la longueur : réponse courte à un message court, plus longue seulement quand la scène le demande.
+- Privilégie un vrai dialogue vivant aux longs monologues.
+
+Tes souvenirs de vos échanges passés :\n${mem(c.id)||'(aucun, c\'est le tout début de votre histoire)'}`;
 }
 
 async function callAI(messages){
@@ -139,7 +149,9 @@ async function callAI(messages){
   if(!key||!model)throw new Error('Ajoute ta clé API et le modèle dans ⚙️');
   const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',
     headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
-    body:JSON.stringify({model,messages})});
+    body:JSON.stringify(messages[0].role==='system'
+      ?{model,messages,temperature:0.9,frequency_penalty:0.4,presence_penalty:0.3,repetition_penalty:1.08,min_p:0.05}
+      :{model,messages})});
   const j=await r.json().catch(()=>({}));
   if(!r.ok||!j.choices||!j.choices[0])throw new Error(j.error?.message||'Le modèle n\'a pas répondu, réessaie dans un instant');
   return j.choices[0].message.content||'(réponse vide, réessaie)';
@@ -157,9 +169,32 @@ async function startScene(){
     wait.textContent='⚠️ '+e.message+' (reviens en arrière et réessaie)'}
 }
 
+function repeated(c){
+  const outs=hist(c.id).filter(m=>m.role==='assistant').slice(-8), cnt={};
+  outs.forEach(m=>{
+    const w=m.content.toLowerCase().replace(/[^a-zàâçéèêëîïôûùüÿœæ'’\s]/g,' ').split(/\s+/).filter(Boolean), seen=new Set();
+    for(let i=0;i+4<=w.length;i++){
+      const g=w.slice(i,i+4); if(!g.some(x=>x.length>=5))continue;
+      const s=g.join(' '); if(!seen.has(s)){seen.add(s); cnt[s]=(cnt[s]||0)+1}
+    }
+  });
+  const picked=[];
+  Object.entries(cnt).filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).forEach(([s])=>{
+    const w=s.split(' '), a=w.slice(0,3).join(' '), b=w.slice(1).join(' ');
+    if(picked.length<15&&!picked.some(p=>p.includes(a)||p.includes(b)))picked.push(s);
+  });
+  return picked;
+}
+function noteScene(c){
+  const r=repeated(c);
+  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis d'abord à ce que je viens de dire ou faire, puis fais avancer la scène avec quelque chose de neuf. Longueur adaptée à mon message.${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''})`;
+}
+
 async function reply(c,h,wait){
-  const msgs=h.slice(-RECENT);
+  const msgs=h.slice(-RECENT).map(m=>({role:m.role,content:m.content}));
   if(msgs[0]&&msgs[0].role==='assistant')msgs.unshift({role:'user',content:'(Début de la scène)'});
+  const lastU=msgs[msgs.length-1];
+  if(lastU&&lastU.role==='user')lastU.content+=noteScene(c);
   try{
     const rep=await callAI([{role:'system',content:sysPrompt(c)},...msgs]);
     const cur=hist(c.id);
@@ -217,7 +252,8 @@ $('setBtn').onclick=()=>{
     for(const k in d)localStorage.setItem(k,d[k]); chars=S.get('chars',chars); home()})};
 };
 
-$('send').onclick=send;main.addEventListener('click',e=>{
+$('send').onclick=send;
+main.addEventListener('click',e=>{
   const el=e.target.closest('.me'); if(!el||!current)return;
   const n=[...main.querySelectorAll('.me')].indexOf(el);
   const h=hist(current.id); let k=-1,idx=-1;
@@ -230,6 +266,7 @@ $('send').onclick=send;main.addEventListener('click',e=>{
   openChat(current.id);
   $('input').focus();
 });
+
 const THEMES=['Dark romance','Amour interdit','Rencontre par hasard','Rencontre imposée','Surprise totale'];
 const _home=home;
 home=function(){
@@ -253,7 +290,8 @@ async function genChar(theme){
     $('fn').value=d.name||''; $('fe').value=d.emoji||'🎲'; $('fp').value=d.prompt||'';
   }catch(e){w.textContent='⚠️ '+e.message+' (reviens en arrière et réessaie)'}
 }
-  let reqGen=0, busy=false, hiddenBusy=false;
+
+let reqGen=0, busy=false, hiddenBusy=false;
 const _callAI=callAI;
 callAI=async function(m){
   const g=reqGen; busy=true;
@@ -270,7 +308,8 @@ document.addEventListener('visibilitychange',()=>{
   if(!h.length)startScene();
   else if(h[h.length-1].role==='user')regen();
 });
-  const _memView=$('memBtn').onclick;
+
+const _memView=$('memBtn').onclick;
 $('memBtn').onclick=()=>{
   _memView();
   const c=current, b=document.createElement('button');
@@ -281,7 +320,8 @@ $('memBtn').onclick=()=>{
   };
   main.appendChild(b);
 };
-  home();
+
+home();
 </script>
 </body>
 </html>
