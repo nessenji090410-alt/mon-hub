@@ -108,9 +108,7 @@ function openChat(id){
 function bubble(role,text){
   const d=document.createElement('div'); d.className='msg '+(role==='user'?'me':'ai');
   d.textContent=text; main.appendChild(d); main.scrollTop=main.scrollHeight; return d;
-}
-
-function addRegen(){
+}function addRegen(){
   const old=$('regenBtn'); if(old)old.remove();
   if(!current)return;
   const h=hist(current.id); if(!h.length)return;
@@ -176,4 +174,43 @@ async function send(){
   reply(c,h,wait);
 }
 
-async function updateM
+async function updateMemory(c,h){
+  const last=S.get('mi_'+c.id,0); if(h.length-last<MEM_EVERY)return;
+  S.set('mi_'+c.id,h.length);
+  const txt=h.slice(last).map(m=>(m.role==='user'?'Utilisateur':c.name)+' : '+m.content).join('\n');
+  try{
+    const nm=await callAI([{role:'user',content:`Souvenirs actuels de ${c.name} :\n${mem(c.id)||'(aucun)'}\n\nDerniers échanges :\n${txt}\n\nRéécris la liste COMPLÈTE et à jour des souvenirs de ${c.name} : faits importants sur l'utilisateur (prénom, goûts, vie, projets), moments marquants, blagues récurrentes, état de votre relation. Liste à puces concise, 40 lignes max. Réponds uniquement avec la liste.`}]);
+    setMem(c.id,nm);
+  }catch{S.set('mi_'+c.id,last)}
+}
+
+$('memBtn').onclick=()=>{
+  const c=current; chrome('🧠 Souvenirs',()=>openChat(c.id));
+  main.innerHTML=`<label>Ce que ce perso retient de toi (modifiable)</label><textarea class="f" id="mt" style="min-height:300px"></textarea>
+  <br><br><button id="ms">Enregistrer</button> <button class="ghost" id="mr">Effacer la conversation</button>`;
+  $('mt').value=mem(c.id);
+  $('ms').onclick=()=>{setMem(c.id,$('mt').value); openChat(c.id)};
+  $('mr').onclick=()=>{if(confirm('Effacer les messages ? (les souvenirs restent)')){setHist(c.id,[]); S.set('mi_'+c.id,0); openChat(c.id)}};
+};
+$('editBtn').onclick=()=>editChar(current.id);
+
+$('setBtn').onclick=()=>{
+  chrome('Réglages',home);
+  main.innerHTML=`<label>Clé API OpenRouter</label><input id="sk" type="password">
+  <label>Modèle (identifiant copié sur openrouter.ai/models)</label><input id="sm" placeholder="fournisseur/nom-du-modele:free">
+  <br><br><button id="ss">Enregistrer</button>
+  <label>Sauvegarde (persos, conversations, souvenirs)</label>
+  <button class="ghost" id="ex">Exporter</button> <input type="file" id="im" accept=".json" style="margin-top:8px">`;
+  $('sk').value=S.get('key',''); $('sm').value=S.get('model','');
+  $('ss').onclick=()=>{S.set('key',$('sk').value.trim()); S.set('model',$('sm').value.trim()); home()};
+  $('ex').onclick=()=>{const d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k!=='key')d[k]=localStorage.getItem(k)}
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'})); a.download='hub-sauvegarde.json'; a.click()};
+  $('im').onchange=e=>{const f=e.target.files[0]; if(!f)return; f.text().then(t=>{const d=JSON.parse(t);
+    for(const k in d)localStorage.setItem(k,d[k]); chars=S.get('chars',chars); home()})};
+};
+
+$('send').onclick=send;
+home();
+</script>
+</body>
+</html>
