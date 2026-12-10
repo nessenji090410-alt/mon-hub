@@ -13,6 +13,7 @@ header{padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));backgrou
 header h1{font-size:18px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button{background:#7c5cff;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer}
 button.ghost{background:#2a2a38}
+button:disabled{opacity:.6}
 .view{flex:1;overflow-y:auto;padding:12px}
 .card{display:flex;align-items:center;gap:12px;background:#1a1a24;padding:12px;border-radius:14px;margin-bottom:10px;cursor:pointer}
 .av{font-size:28px;width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:#2a2a38;border-radius:50%}
@@ -32,6 +33,7 @@ textarea.f{min-height:140px}
 <header>
   <button class="ghost hidden" id="back">←</button>
   <h1 id="title">Mon Hub IA</h1>
+  <button class="ghost hidden" id="sceneBtn">📅</button>
   <button class="ghost hidden" id="memBtn">🧠</button>
   <button class="ghost hidden" id="editBtn">✏️</button>
   <button class="ghost" id="setBtn">⚙️</button>
@@ -45,7 +47,7 @@ textarea.f{min-height:140px}
 const S={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}},
          set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{alert('Stockage plein ou indisponible')}}};
 const $=id=>document.getElementById(id), main=$('main');
-const RECENT=16, MEM_EVERY=12;
+const RECENT=16, MEM_EVERY=10;
 let chars=S.get('chars',[
  {id:'c1',name:'Lina',emoji:'☕',prompt:"Lina, 26 ans, barista à Marseille. Sarcastique mais attentionnée, adore taquiner. Messages courts, naturels, avec de l'humour."},
  {id:'c2',name:'Kenji',emoji:'🎮',prompt:"Kenji, 24 ans, développeur de jeux indé à Tokyo. Calme, passionné, un peu geek, pose plein de questions et partage ses projets."}
@@ -58,7 +60,7 @@ const mem=id=>S.get('m_'+id,''), setMem=(id,m)=>S.set('m_'+id,m);
 function chrome(title,back,chat){
   $('title').textContent=title;
   $('back').classList.toggle('hidden',!back); if(back)backFn=back;
-  ['memBtn','editBtn'].forEach(b=>$(b).classList.toggle('hidden',!chat));
+  ['sceneBtn','memBtn','editBtn'].forEach(b=>$(b).classList.toggle('hidden',!chat));
   $('bar').classList.toggle('hidden',!chat);
   main.innerHTML='';
 }
@@ -140,7 +142,9 @@ Règles d'écriture :
 - Varie tes débuts et tes fins : ne commence pas toujours par l'heure ou la même action, ne termine pas toujours par une attente.
 - Réagis précisément à ce que je viens d'écrire, puis fais avancer l'histoire : prends des initiatives, raconte des choses sur toi, pose des questions, propose des choses, sans jamais décider à ma place.
 - Adapte la longueur : réponse courte à un message court, plus longue seulement quand la scène le demande.
-- Privilégie un vrai dialogue vivant aux longs monologues.${c.avoid?`\n\nINTERDIT ABSOLU pour ${c.name} : n'écris jamais ces gestes ou expressions, même reformulés : ${c.avoid}`:''}
+- Privilégie un vrai dialogue vivant aux longs monologues.
+- Respecte la chronologie de tes souvenirs : tout ce qui est dans la « Chronologie » est TERMINÉ. Ne le rejoue pas, ne le propose pas à nouveau, n'en parle pas comme d'un projet : tu peux seulement t'en souvenir. Pars toujours de la « Situation actuelle ».
+- Respecte les détails déjà établis (tenues, lieux, objets, ce que chacun a dit ou fait) sans les modifier.${c.avoid?`\n\nINTERDIT ABSOLU pour ${c.name} : n'écris jamais ces gestes ou expressions, même reformulés : ${c.avoid}`:''}
 
 Tes souvenirs de vos échanges passés :\n${mem(c.id)||'(aucun, c\'est le tout début de votre histoire)'}`;
 }
@@ -195,7 +199,7 @@ function repeated(c){
 }
 function noteScene(c){
   const r=repeated(c);
-  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis d'abord à ce que je viens de dire ou faire, puis fais avancer la scène avec quelque chose de neuf. Longueur adaptée à mon message.${c.avoid?' Interdits pour ce perso, même reformulés : '+c.avoid+'.':''}${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''})`;
+  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis d'abord à ce que je viens de dire ou faire, puis fais avancer la scène avec quelque chose de neuf. Ne rejoue pas et ne propose pas à nouveau un événement déjà passé. Longueur adaptée à mon message.${c.avoid?' Interdits pour ce perso, même reformulés : '+c.avoid+'.':''}${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''})`;
 }
 
 async function reply(c,h,wait){
@@ -208,7 +212,7 @@ async function reply(c,h,wait){
     const cur=hist(c.id);
     if(cur.length&&cur[cur.length-1].role==='assistant'){wait.remove();return;}
     wait.textContent=rep; cur.push({role:'assistant',content:rep}); setHist(c.id,cur);
-    addRegen(); updateMemory(c,cur);
+    addRegen(); updateMemory(c,cur).catch(()=>{});
   }catch(e){
     if(e.message==='ancienne demande ignorée'){wait.remove();return;}
     wait.textContent='⚠️ '+e.message; wait.classList.add('err'); addRegen();
@@ -225,15 +229,58 @@ async function send(){
   reply(c,h,wait);
 }
 
-async function updateMemory(c,h){
-  const last=S.get('mi_'+c.id,0); if(h.length-last<MEM_EVERY)return;
+let memBusy=false;
+async function updateMemory(c,h,force){
+  const last=S.get('mi_'+c.id,0);
+  if(memBusy||!h.length)return false;
+  if(!force&&h.length-last<MEM_EVERY)return false;
+  memBusy=true;
+  const start=force?Math.max(0,Math.min(last,h.length-RECENT)):last;
   S.set('mi_'+c.id,h.length);
-  const txt=h.slice(last).map(m=>(m.role==='user'?'Utilisateur':c.name)+' : '+m.content).join('\n');
+  const txt=h.slice(start).map(m=>(m.role==='user'?'Utilisateur':c.name)+' : '+m.content).join('\n');
   try{
-    const nm=await callAI([{role:'user',content:`Souvenirs actuels de ${c.name} :\n${mem(c.id)||'(aucun)'}\n\nDerniers échanges :\n${txt}\n\nRéécris la liste COMPLÈTE et à jour des souvenirs de ${c.name}, classée en rubriques : ce qu'il sait de l'utilisateur (prénom, goûts, vie, caractère), qui est ${c.name} (situation, entourage), résumé de l'histoire en quelques étapes clés, état actuel de la relation et promesses faites, blagues récurrentes.\n\nRègles :\n- Note uniquement des faits importants et durables.\n- Ne note PAS les gestes, attitudes, manies ou façons de parler de ${c.name} (ce qu'il boit, fume, regarde, ses silences, ses postures, ses phrases répétées).\n- Ne note pas les heures, numéros de chambre, pourcentages et autres détails sans importance, sauf un rendez-vous à venir.\n- Vérifie que chaque fait est exact et attribué à la bonne personne.\n- 30 lignes max, phrases courtes.\n\nRéponds uniquement avec la liste.`}]);
+    const nm=await callAI([{role:'user',content:`Souvenirs actuels de ${c.name} :\n${mem(c.id)||'(aucun)'}\n\nDerniers échanges :\n${txt}\n\n${force?'IMPORTANT : la scène en cours vient de se terminer. Ajoute-la à la Chronologie comme un événement PASSÉ et mets à jour la Situation actuelle.\n\n':''}Réécris la liste COMPLÈTE et à jour des souvenirs de ${c.name}, avec exactement ces rubriques :
+👤 Ce qu'il sait de l'utilisateur (prénom, goûts, vie, caractère)
+🧍 Qui est ${c.name} (situation, entourage)
+📅 Chronologie : les événements déjà vécus ensemble, dans l'ordre, au passé, numérotés (avec Jour 1, Jour 2… quand c'est possible). Tout ce qui est ici est TERMINÉ.
+❤️ État actuel de la relation, promesses faites, blagues récurrentes
+🔜 À venir : rendez-vous ou projets prévus qui n'ont PAS ENCORE eu lieu (écris « Rien de prévu » s'il n'y en a pas)
+📍 Situation actuelle : où et quand on en est maintenant, en une ou deux phrases
+
+Règles :
+- Un rendez-vous ou projet qui a eu lieu dans les derniers échanges passe de « À venir » à « Chronologie ». Ne le laisse jamais dans « À venir ».
+- Note uniquement des faits importants et durables.
+- Ne note PAS les gestes, attitudes, manies ou façons de parler de ${c.name} (ce qu'il boit, fume, regarde, ses silences, ses postures, ses phrases répétées).
+- Ne note pas les heures, numéros de chambre, pourcentages et autres détails sans importance, sauf pour situer un rendez-vous à venir.
+- Vérifie que chaque fait est exact et attribué à la bonne personne.
+- 35 lignes max, phrases courtes.
+
+Réponds uniquement avec la liste.`}]);
     setMem(c.id,nm);
-  }catch{S.set('mi_'+c.id,last)}
+    return true;
+  }catch(e){
+    S.set('mi_'+c.id,last);
+    if(force)throw e;
+    return false;
+  }finally{memBusy=false}
 }
+
+$('sceneBtn').onclick=async()=>{
+  const c=current; if(!c)return;
+  const b=$('sceneBtn');
+  if(!hist(c.id).length){alert('Pas encore de conversation avec ce perso.');return;}
+  if(memBusy){alert('Les souvenirs sont déjà en train de se mettre à jour, réessaie dans un instant.');return;}
+  b.textContent='⏳'; b.disabled=true;
+  try{
+    await updateMemory(c,hist(c.id),true);
+    b.textContent='✅';
+  }catch(e){
+    alert('⚠️ '+(e.message==='ancienne demande ignorée'?'Mise à jour interrompue, réessaie.':e.message));
+    b.textContent='📅';
+  }finally{
+    b.disabled=false; setTimeout(()=>{b.textContent='📅'},2000);
+  }
+};
 
 $('memBtn').onclick=()=>{
   const c=current; chrome('🧠 Souvenirs',()=>openChat(c.id));
