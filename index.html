@@ -139,13 +139,18 @@ function sysPrompt(c){
 
 Règles d'écriture :
 - Ne recycle jamais les gestes, tics ou phrases de tes réponses précédentes (même geste répété, même juron, regarder par la fenêtre, attendre en silence, phrases solennelles du genre « pour la première fois de sa vie »). Chaque réponse apporte un geste, un détail ou une idée nouvelle.
-- Varie tes débuts et tes fins : ne commence pas toujours par l'heure ou la même action, ne termine pas toujours par une attente.
+- Varie tes débuts et tes fins : ne commence pas toujours par l'heure ou la même action, ne termine pas toujours par une attente, un juron ou une pensée intérieure en une ligne.
+- Ne recopie jamais mon message, ni en italique ni en citation, au début ou au milieu de ta réponse : réagis directement.
+- Ne répète pas dans chaque réponse des informations déjà connues (heure, adresse, programme prévu).
+- Jurons rares : un juron doit rester exceptionnel, jamais un tic.
+- Quand on s'écrit par SMS : tes messages sont courts et naturels, comme de vrais SMS. Ne raconte pas tout ce que tu fais autour à chaque fois, seulement si ça apporte quelque chose de neuf.
 - Réagis précisément à ce que je viens d'écrire, puis fais avancer l'histoire : prends des initiatives, raconte des choses sur toi, pose des questions, propose des choses, sans jamais décider à ma place.
 - Adapte la longueur : réponse courte à un message court, plus longue seulement quand la scène le demande.
 - Privilégie un vrai dialogue vivant aux longs monologues.
+- Écris uniquement en français correct, sans aucun mot anglais.
 - Respecte la chronologie de tes souvenirs : tout ce qui est dans la « Chronologie » est TERMINÉ. Ne le rejoue pas, ne le propose pas à nouveau, n'en parle pas comme d'un projet : tu peux seulement t'en souvenir. Pars toujours de la « Situation actuelle ».
 - Tout ce qui est dans « Déjà acquis » est fait : ne le redemande jamais, ne le propose pas comme si c'était nouveau (numéros, adresses, clés, informations déjà données).
-- Respecte les détails déjà établis (tenues, lieux, objets, ce que chacun a dit ou fait) sans les modifier.
+- Respecte les détails déjà établis (tenues, lieux, voitures, objets, ce que chacun a dit ou fait) sans les modifier ni en inventer de contradictoires.
 
 Évolution de la relation :
 - Ta fiche décrit qui tu es AU DÉPART de l'histoire. L'« État actuel de la relation » dans tes souvenirs et ce qui s'est passé récemment passent avant la situation de départ.
@@ -159,7 +164,7 @@ Tes souvenirs de vos échanges passés :\n${mem(c.id)||'(aucun, c\'est le tout d
 async function callAI(messages){
   const key=S.get('key',''), model=S.get('model','');
   if(!key||!model)throw new Error('Ajoute ta clé API et le modèle dans ⚙️');
-  const extra=messages[0].role==='system'?{temperature:0.9,frequency_penalty:0.4,presence_penalty:0.3,repetition_penalty:1.08,min_p:0.05}:{};
+  const extra=messages[0].role==='system'?{temperature:0.8,frequency_penalty:0.4,presence_penalty:0.3,repetition_penalty:1.08,min_p:0.05}:{};
   const go=async body=>{
     const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',
       headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
@@ -168,7 +173,7 @@ async function callAI(messages){
     return {ok:r.ok&&j.choices&&j.choices[0],j};
   };
   let {ok,j}=await go({model,messages,...extra});
-  if(!ok&&Object.keys(extra).length)({ok,j}=await go({model,messages,temperature:0.9}));
+  if(!ok&&Object.keys(extra).length)({ok,j}=await go({model,messages,temperature:0.8}));
   if(!ok){
     let raw=j.error?.metadata?.raw; if(raw&&typeof raw!=='string')raw=JSON.stringify(raw);
     throw new Error((j.error?.message||'Le modèle n\'a pas répondu, réessaie dans un instant')+(raw?' — '+raw.slice(0,200):''));
@@ -204,9 +209,34 @@ function repeated(c){
   });
   return picked;
 }
+
+const STOP=new Set(('comme quand quelque quelques encore juste toujours depuis avant après alors aussi chose choses faire était étais cette notre votre leurs autre autres jamais pendant entre contre parce chaque beaucoup vraiment simplement moment quelqu même mêmes sans dans pour avec elles leur plus moins rien tout toute tous toutes très bien mais donc puis ensuite deux trois peut veux veut sais sait voilà alors être avoir fait faut dire dit');
+const STOPW=new Set(STOP.split(' '));
+const wordsOf=t=>t.toLowerCase().replace(/[^a-zàâçéèêëîïôûùüÿœæ\s]/g,' ').split(/\s+/).filter(w=>w.length>=5);
+function tics(c){
+  const h=hist(c.id), outs=h.filter(m=>m.role==='assistant').slice(-6);
+  if(outs.length<4)return [];
+  const skip=new Set([...wordsOf(c.prompt),...wordsOf(c.name),...wordsOf(mem(c.id)),
+    ...h.filter(m=>m.role==='user').slice(-8).flatMap(m=>wordsOf(m.content))]);
+  const cnt={};
+  outs.forEach(m=>new Set(wordsOf(m.content)).forEach(w=>{cnt[w]=(cnt[w]||0)+1}));
+  return Object.entries(cnt)
+    .filter(([w,n])=>n>=outs.length-1&&!STOPW.has(w)&&!skip.has(w))
+    .sort((a,b)=>b[1]-a[1]).slice(0,8).map(([w])=>w);
+}
+function edges(c){
+  const outs=hist(c.id).filter(m=>m.role==='assistant').slice(-4);
+  const lines=t=>t.split('\n').map(s=>s.trim()).filter(s=>s.length>2);
+  const cut=s=>s.length>60?s.slice(0,60)+'…':s;
+  return {
+    starts:outs.map(m=>cut(lines(m.content)[0]||'')).filter(Boolean),
+    ends:outs.map(m=>{const l=lines(m.content);return cut(l[l.length-1]||'')}).filter(Boolean)
+  };
+}
+
 function noteScene(c){
-  const r=repeated(c);
-  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis d'abord à ce que je viens de dire ou faire, puis fais avancer la scène avec quelque chose de neuf. Ne rejoue pas un événement déjà passé et ne redemande rien de ce qui est déjà acquis. Tiens compte de l'état actuel de notre relation, sans redevenir distant comme au début. Longueur adaptée à mon message.${c.avoid?' Interdits pour ce perso, même reformulés : '+c.avoid+'.':''}${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''})`;
+  const r=repeated(c), t=tics(c), e=edges(c);
+  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis directement à ce que je viens de dire ou faire, sans recopier mon message, puis fais avancer la scène avec quelque chose de neuf. Ne rejoue pas un événement déjà passé et ne redemande rien de ce qui est déjà acquis. Tiens compte de l'état actuel de notre relation, sans redevenir distant comme au début. Longueur adaptée à mon message. Français uniquement.${c.avoid?' Interdits pour ce perso, même reformulés : '+c.avoid+'.':''}${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''}${t.length?' Mots devenus des tics, interdits dans ta réponse : '+t.join(', ')+'.':''}${e.starts.length?' Ne commence pas ta réponse comme celles-ci : « '+e.starts.join(' », « ')+' ».':''}${e.ends.length?' Ne la termine pas comme celles-ci : « '+e.ends.join(' », « ')+' ».':''})`;
 }
 
 async function reply(c,h,wait){
@@ -248,7 +278,7 @@ async function updateMemory(c,h,force){
   try{
     const nm=await callAI([{role:'user',content:`Souvenirs actuels de ${c.name} :\n${mem(c.id)||'(aucun)'}\n\nDerniers échanges :\n${txt}\n\n${force?'IMPORTANT : la scène en cours vient de se terminer. Ajoute-la à la Chronologie comme un événement PASSÉ et mets à jour la Situation actuelle.\n\n':''}Réécris la liste COMPLÈTE et à jour des souvenirs de ${c.name}, avec exactement ces rubriques :
 👤 Ce qu'il sait de l'utilisateur (prénom, goûts, vie, caractère)
-🧍 Qui est ${c.name} (situation, entourage)
+🧍 Qui est ${c.name} (situation, entourage, lieux, voitures)
 📅 Chronologie : les événements déjà vécus ensemble, dans l'ordre, au passé, numérotés (avec Jour 1, Jour 2… quand c'est possible). Tout ce qui est ici est TERMINÉ.
 ✅ Déjà acquis : tout ce qui a déjà été échangé, donné ou obtenu et qu'il ne faut plus jamais redemander (numéros de téléphone, s'ils s'écrivent déjà par SMS, adresses connues, lieux déjà visités ensemble, clés, secrets déjà confiés, promesses déjà tenues)
 ❤️ État actuel de la relation : jusqu'où ${c.name} s'est ouvert, ce qui a changé entre eux depuis le début, promesses en cours, blagues récurrentes
@@ -260,10 +290,11 @@ Règles :
 - Garde tout ce qui était déjà dans « Déjà acquis » et ajoute les nouveautés : cette rubrique ne fait que grandir.
 - Dans « État actuel de la relation », garde la trace de chaque rapprochement : ne le fais jamais revenir en arrière, sauf si un vrai conflit a eu lieu dans l'histoire.
 - Note uniquement des faits importants et durables.
-- Ne note PAS les gestes, attitudes, manies ou façons de parler de ${c.name} (ce qu'il boit, fume, regarde, ses silences, ses postures, ses phrases répétées).
+- Ne note PAS les gestes, attitudes, manies, jurons ou façons de parler de ${c.name} (ce qu'il boit, fume, regarde, ses silences, ses postures, ses phrases répétées).
 - Ne note pas les heures, numéros de chambre, pourcentages et autres détails sans importance, sauf pour situer un rendez-vous à venir.
+- Si deux versions se contredisent (deux voitures, deux adresses), garde la première établie.
 - Vérifie que chaque fait est exact et attribué à la bonne personne.
-- 40 lignes max, phrases courtes.
+- 40 lignes max, phrases courtes, en français.
 
 Réponds uniquement avec la liste.`}]);
     setMem(c.id,nm);
