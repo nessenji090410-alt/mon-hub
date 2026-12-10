@@ -233,18 +233,60 @@ function edges(c){
   };
 }
 
-function noteScene(c){
-  const r=repeated(c), t=tics(c), e=edges(c);
-  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis directement à ce que je viens de dire ou faire, sans recopier mon message, puis fais avancer la scène avec quelque chose de neuf. Ne rejoue pas un événement déjà passé et ne redemande rien de ce qui est déjà acquis. Tiens compte de l'état actuel de notre relation, sans redevenir distant comme au début. Longueur adaptée à mon message. Français uniquement.${c.avoid?' Interdits pour ce perso, même reformulés : '+c.avoid+'.':''}${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''}${t.length?' Mots devenus des tics, interdits dans ta réponse : '+t.join(', ')+'.':''}${e.starts.length?' Ne commence pas ta réponse comme celles-ci : « '+e.starts.join(' », « ')+' ».':''}${e.ends.length?' Ne la termine pas comme celles-ci : « '+e.ends.join(' », « ')+' ».':''})`;
+const norm=t=>(t||'').toLowerCase().replace(/[’']/g,' ').replace(/[^a-z0-9àâäçéèêëîïôöûùüÿœæ\s]/g,' ').replace(/\s+/g,' ').trim();
+const JURONS=['putain','merde','bordel'];
+function bannedList(c){
+  const outs=hist(c.id).filter(m=>m.role==='assistant').slice(-6).map(m=>' '+norm(m.content)+' ');
+  const j=JURONS.filter(w=>outs.filter(o=>o.includes(' '+w+' ')).length>=2);
+  const av=(c.avoid||'').split(',').map(s=>norm(s)).filter(s=>s.length>=4&&s.split(' ').length<=3);
+  return [...new Set([...j,...tics(c),...av])];
+}
+function found(text,banned){
+  const r=' '+norm(text)+' ';
+  return banned.filter(b=>r.includes(' '+b+' '));
+}
+function unquote(rep,userText){
+  const u=norm(userText); if(u.length<8)return rep;
+  const kept=rep.split('\n').filter(line=>{
+    const l=norm(line); if(l.length<15)return true;
+    return !(u.includes(l)||(l.length>=25&&u.length>=25&&l.includes(u.slice(0,25))));
+  });
+  const r=kept.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  return r||rep;
+}
+function stripLines(rep,hits){
+  const kept=rep.split('\n').filter(line=>!(line.length<=90&&found(line,hits).length));
+  const r=kept.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  return r||rep;
+}
+
+function noteScene(c,banned){
+  const r=repeated(c), t=banned||tics(c), e=edges(c);
+  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis directement à ce que je viens de dire ou faire, sans recopier mon message, puis fais avancer la scène avec quelque chose de neuf. Ne rejoue pas un événement déjà passé et ne redemande rien de ce qui est déjà acquis. Tiens compte de l'état actuel de notre relation, sans redevenir distant comme au début. Longueur adaptée à mon message. Français uniquement.${c.avoid?' Interdits pour ce perso, même reformulés : '+c.avoid+'.':''}${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''}${t.length?' Mots et expressions interdits dans ta réponse : '+t.join(', ')+'.':''}${e.starts.length?' Ne commence pas ta réponse comme celles-ci : « '+e.starts.join(' », « ')+' ».':''}${e.ends.length?' Ne la termine pas comme celles-ci : « '+e.ends.join(' », « ')+' ».':''})`;
 }
 
 async function reply(c,h,wait){
   const msgs=h.slice(-RECENT).map(m=>({role:m.role,content:m.content}));
   if(msgs[0]&&msgs[0].role==='assistant')msgs.unshift({role:'user',content:'(Suite de la scène)'});
+  const lastMsg=h[h.length-1], userText=lastMsg&&lastMsg.role==='user'?lastMsg.content:'';
+  const banned=bannedList(c);
   const lastU=msgs[msgs.length-1];
-  if(lastU&&lastU.role==='user')lastU.content+=noteScene(c);
+  if(lastU&&lastU.role==='user')lastU.content+=noteScene(c,banned);
   try{
-    const rep=await callAI([{role:'system',content:sysPrompt(c)},...msgs]);
+    const sys={role:'system',content:sysPrompt(c)};
+    let rep=unquote(await callAI([sys,...msgs]),userText);
+    let hits=found(rep,banned);
+    if(hits.length&&lastU&&lastU.role==='user'){
+      wait.textContent='… (correction en cours)';
+      try{
+        const msgs2=msgs.map(m=>({role:m.role,content:m.content}));
+        msgs2[msgs2.length-1].content+=`\n\n(RAPPEL IMPORTANT : ta réponse ne doit contenir aucun de ces mots ou expressions : ${hits.join(', ')}. Ne recopie pas mon message.)`;
+        const rep2=unquote(await callAI([sys,...msgs2]),userText);
+        if(found(rep2,banned).length<hits.length)rep=rep2;
+      }catch(e2){if(e2.message==='ancienne demande ignorée')throw e2;}
+      hits=found(rep,banned);
+      if(hits.length)rep=stripLines(rep,hits);
+    }
     const cur=hist(c.id);
     if(cur.length&&cur[cur.length-1].role==='assistant'){wait.remove();return;}
     wait.textContent=rep; cur.push({role:'assistant',content:rep}); setHist(c.id,cur);
