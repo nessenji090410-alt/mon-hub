@@ -210,9 +210,8 @@ function repeated(c){
   return picked;
 }
 
-const STOP=new Set(('comme quand quelque quelques encore juste toujours depuis avant après alors aussi chose choses faire était étais cette notre votre leurs autre autres jamais pendant entre contre parce chaque beaucoup vraiment simplement moment quelqu même mêmes sans dans pour avec elles leur plus moins rien tout toute tous toutes très bien mais donc puis ensuite deux trois peut veux veut sais sait voilà alors être avoir fait faut dire dit');
-const STOPW=new Set(STOP.split(' '));
-const wordsOf=t=>t.toLowerCase().replace(/[^a-zàâçéèêëîïôûùüÿœæ\s]/g,' ').split(/\s+/).filter(w=>w.length>=5);
+const STOPW=new Set('comme quand quelque quelques encore juste toujours depuis avant après alors aussi chose choses faire était étais cette notre votre leurs autre autres jamais pendant entre contre parce chaque beaucoup vraiment simplement moment quelqu même mêmes sans dans pour avec elles leur plus moins rien tout toute tous toutes très bien mais donc puis ensuite deux trois peut veux veut sais sait voilà être avoir fait faut dire dit'.split(' '));
+const wordsOf=t=>(t||'').toLowerCase().replace(/[^a-zàâçéèêëîïôûùüÿœæ\s]/g,' ').split(/\s+/).filter(w=>w.length>=5);
 function tics(c){
   const h=hist(c.id), outs=h.filter(m=>m.role==='assistant').slice(-6);
   if(outs.length<4)return [];
