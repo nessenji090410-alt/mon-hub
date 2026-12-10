@@ -144,6 +144,7 @@ Règles d'écriture :
 - Adapte la longueur : réponse courte à un message court, plus longue seulement quand la scène le demande.
 - Privilégie un vrai dialogue vivant aux longs monologues.
 - Respecte la chronologie de tes souvenirs : tout ce qui est dans la « Chronologie » est TERMINÉ. Ne le rejoue pas, ne le propose pas à nouveau, n'en parle pas comme d'un projet : tu peux seulement t'en souvenir. Pars toujours de la « Situation actuelle ».
+- Tout ce qui est dans « Déjà acquis » est fait : ne le redemande jamais, ne le propose pas comme si c'était nouveau (numéros, adresses, clés, informations déjà données).
 - Respecte les détails déjà établis (tenues, lieux, objets, ce que chacun a dit ou fait) sans les modifier.
 
 Évolution de la relation :
@@ -205,7 +206,7 @@ function repeated(c){
 }
 function noteScene(c){
   const r=repeated(c);
-  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis d'abord à ce que je viens de dire ou faire, puis fais avancer la scène avec quelque chose de neuf. Ne rejoue pas et ne propose pas à nouveau un événement déjà passé. Tiens compte de l'état actuel de notre relation, sans redevenir distant comme au début. Longueur adaptée à mon message.${c.avoid?' Interdits pour ce perso, même reformulés : '+c.avoid+'.':''}${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''})`;
+  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis d'abord à ce que je viens de dire ou faire, puis fais avancer la scène avec quelque chose de neuf. Ne rejoue pas un événement déjà passé et ne redemande rien de ce qui est déjà acquis. Tiens compte de l'état actuel de notre relation, sans redevenir distant comme au début. Longueur adaptée à mon message.${c.avoid?' Interdits pour ce perso, même reformulés : '+c.avoid+'.':''}${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''})`;
 }
 
 async function reply(c,h,wait){
@@ -249,18 +250,20 @@ async function updateMemory(c,h,force){
 👤 Ce qu'il sait de l'utilisateur (prénom, goûts, vie, caractère)
 🧍 Qui est ${c.name} (situation, entourage)
 📅 Chronologie : les événements déjà vécus ensemble, dans l'ordre, au passé, numérotés (avec Jour 1, Jour 2… quand c'est possible). Tout ce qui est ici est TERMINÉ.
-❤️ État actuel de la relation : jusqu'où ${c.name} s'est ouvert, ce qui a changé entre eux depuis le début, confidences faites, promesses, blagues récurrentes
+✅ Déjà acquis : tout ce qui a déjà été échangé, donné ou obtenu et qu'il ne faut plus jamais redemander (numéros de téléphone, s'ils s'écrivent déjà par SMS, adresses connues, lieux déjà visités ensemble, clés, secrets déjà confiés, promesses déjà tenues)
+❤️ État actuel de la relation : jusqu'où ${c.name} s'est ouvert, ce qui a changé entre eux depuis le début, promesses en cours, blagues récurrentes
 🔜 À venir : rendez-vous ou projets prévus qui n'ont PAS ENCORE eu lieu (écris « Rien de prévu » s'il n'y en a pas)
 📍 Situation actuelle : où et quand on en est maintenant, en une ou deux phrases
 
 Règles :
 - Un rendez-vous ou projet qui a eu lieu dans les derniers échanges passe de « À venir » à « Chronologie ». Ne le laisse jamais dans « À venir ».
+- Garde tout ce qui était déjà dans « Déjà acquis » et ajoute les nouveautés : cette rubrique ne fait que grandir.
 - Dans « État actuel de la relation », garde la trace de chaque rapprochement : ne le fais jamais revenir en arrière, sauf si un vrai conflit a eu lieu dans l'histoire.
 - Note uniquement des faits importants et durables.
 - Ne note PAS les gestes, attitudes, manies ou façons de parler de ${c.name} (ce qu'il boit, fume, regarde, ses silences, ses postures, ses phrases répétées).
 - Ne note pas les heures, numéros de chambre, pourcentages et autres détails sans importance, sauf pour situer un rendez-vous à venir.
 - Vérifie que chaque fait est exact et attribué à la bonne personne.
-- 35 lignes max, phrases courtes.
+- 40 lignes max, phrases courtes.
 
 Réponds uniquement avec la liste.`}]);
     setMem(c.id,nm);
@@ -282,7 +285,7 @@ $('sceneBtn').onclick=async()=>{
     await updateMemory(c,hist(c.id),true);
     b.textContent='✅';
   }catch(e){
-    alert('⚠️ '+(e.message==='ancienne demande ignorée'?'Mise à jour interrompue, réessaie.':e.message));
+    alert('⚠️ '+(e.message==='ancienne demande ignorée'?'Mise à jour interrompue (reste sur l\'écran jusqu\'au ✅), réessaie.':e.message));
     b.textContent='📅';
   }finally{
     b.disabled=false; setTimeout(()=>{b.textContent='📅'},2000);
