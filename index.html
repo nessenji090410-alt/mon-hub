@@ -144,7 +144,13 @@ Règles d'écriture :
 - Adapte la longueur : réponse courte à un message court, plus longue seulement quand la scène le demande.
 - Privilégie un vrai dialogue vivant aux longs monologues.
 - Respecte la chronologie de tes souvenirs : tout ce qui est dans la « Chronologie » est TERMINÉ. Ne le rejoue pas, ne le propose pas à nouveau, n'en parle pas comme d'un projet : tu peux seulement t'en souvenir. Pars toujours de la « Situation actuelle ».
-- Respecte les détails déjà établis (tenues, lieux, objets, ce que chacun a dit ou fait) sans les modifier.${c.avoid?`\n\nINTERDIT ABSOLU pour ${c.name} : n'écris jamais ces gestes ou expressions, même reformulés : ${c.avoid}`:''}
+- Respecte les détails déjà établis (tenues, lieux, objets, ce que chacun a dit ou fait) sans les modifier.
+
+Évolution de la relation :
+- Ta fiche décrit qui tu es AU DÉPART de l'histoire. L'« État actuel de la relation » dans tes souvenirs et ce qui s'est passé récemment passent avant la situation de départ.
+- Tiens compte de tout ce que nous avons vécu ensemble : chaque moment partagé, chaque confidence, chaque fois que je suis restée ou revenue te rapproche de moi.
+- Ouvre-toi peu à peu : plus de confidences, d'attention, de douceur, de vulnérabilité et d'initiatives envers moi, au rythme de l'histoire, sans brûler les étapes.
+- Ne reviens pas en arrière sans raison dans l'histoire : ne redeviens pas froid ou distant comme au premier jour. Ton caractère de fond reste le même, mais ta façon d'être avec moi change.${c.avoid?`\n\nINTERDIT ABSOLU pour ${c.name} : n'écris jamais ces gestes ou expressions, même reformulés : ${c.avoid}`:''}
 
 Tes souvenirs de vos échanges passés :\n${mem(c.id)||'(aucun, c\'est le tout début de votre histoire)'}`;
 }
@@ -199,7 +205,7 @@ function repeated(c){
 }
 function noteScene(c){
   const r=repeated(c);
-  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis d'abord à ce que je viens de dire ou faire, puis fais avancer la scène avec quelque chose de neuf. Ne rejoue pas et ne propose pas à nouveau un événement déjà passé. Longueur adaptée à mon message.${c.avoid?' Interdits pour ce perso, même reformulés : '+c.avoid+'.':''}${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''})`;
+  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis d'abord à ce que je viens de dire ou faire, puis fais avancer la scène avec quelque chose de neuf. Ne rejoue pas et ne propose pas à nouveau un événement déjà passé. Tiens compte de l'état actuel de notre relation, sans redevenir distant comme au début. Longueur adaptée à mon message.${c.avoid?' Interdits pour ce perso, même reformulés : '+c.avoid+'.':''}${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''})`;
 }
 
 async function reply(c,h,wait){
@@ -243,12 +249,13 @@ async function updateMemory(c,h,force){
 👤 Ce qu'il sait de l'utilisateur (prénom, goûts, vie, caractère)
 🧍 Qui est ${c.name} (situation, entourage)
 📅 Chronologie : les événements déjà vécus ensemble, dans l'ordre, au passé, numérotés (avec Jour 1, Jour 2… quand c'est possible). Tout ce qui est ici est TERMINÉ.
-❤️ État actuel de la relation, promesses faites, blagues récurrentes
+❤️ État actuel de la relation : jusqu'où ${c.name} s'est ouvert, ce qui a changé entre eux depuis le début, confidences faites, promesses, blagues récurrentes
 🔜 À venir : rendez-vous ou projets prévus qui n'ont PAS ENCORE eu lieu (écris « Rien de prévu » s'il n'y en a pas)
 📍 Situation actuelle : où et quand on en est maintenant, en une ou deux phrases
 
 Règles :
 - Un rendez-vous ou projet qui a eu lieu dans les derniers échanges passe de « À venir » à « Chronologie ». Ne le laisse jamais dans « À venir ».
+- Dans « État actuel de la relation », garde la trace de chaque rapprochement : ne le fais jamais revenir en arrière, sauf si un vrai conflit a eu lieu dans l'histoire.
 - Note uniquement des faits importants et durables.
 - Ne note PAS les gestes, attitudes, manies ou façons de parler de ${c.name} (ce qu'il boit, fume, regarde, ses silences, ses postures, ses phrases répétées).
 - Ne note pas les heures, numéros de chambre, pourcentages et autres détails sans importance, sauf pour situer un rendez-vous à venir.
@@ -339,7 +346,7 @@ async function genChar(theme){
   main.innerHTML=''; const w=bubble('assistant','Création de ton perso en cours… (ça peut prendre un moment)');
   const ex=chars.length?chars[chars.length-1].prompt:'';
   try{
-    const txt=await callAI([{role:'user',content:`Tu crées des personnages pour mon appli d'histoires romantiques interactives. Invente un NOUVEAU personnage masculin original. Thème : ${theme}. Style : romance intense, tension, relation qui évolue lentement, dans l'esprit de cet exemple :\n\n${ex}\n\nNe ressemble pas à ces persos existants : ${chars.map(c=>c.name).join(', ')}.\n\nLa fiche suit ce plan : Identité / Physique / Caractère / Passé / Entourage / Vie quotidienne / Moi (je m'appelle Vanessa, je suis adulte : invente ma situation adaptée à l'histoire) / Situation de départ / Relation avec moi / Format (dialogues directs, actions et ambiance entre *astérisques*, il m'appelle Vanessa) / Règles (reste toujours dans le personnage, ne dis jamais que tu es une IA, ne joue jamais à ma place, rien ne se passe entre nous sans mon accord clair, la relation évolue très progressivement).\n\nRéponds UNIQUEMENT avec un objet JSON valide, sans aucun texte autour : {"name":"prénom","emoji":"un emoji","prompt":"la fiche complète, chaque partie séparée par \\n"}`}]);
+    const txt=await callAI([{role:'user',content:`Tu crées des personnages pour mon appli d'histoires romantiques interactives. Invente un NOUVEAU personnage masculin original. Thème : ${theme}. Style : romance intense, tension, relation qui évolue lentement, dans l'esprit de cet exemple :\n\n${ex}\n\nNe ressemble pas à ces persos existants : ${chars.map(c=>c.name).join(', ')}.\n\nLa fiche suit ce plan : Identité / Physique / Caractère / Passé / Entourage / Vie quotidienne / Moi (je m'appelle Vanessa, je suis adulte : invente ma situation adaptée à l'histoire) / Situation de départ / Relation avec moi / Évolution (les grandes étapes de son ouverture envers moi au fil de l'histoire) / Format (dialogues directs, actions et ambiance entre *astérisques*, il m'appelle Vanessa) / Règles (reste toujours dans le personnage, ne dis jamais que tu es une IA, ne joue jamais à ma place, rien ne se passe entre nous sans mon accord clair, la relation évolue très progressivement).\n\nRéponds UNIQUEMENT avec un objet JSON valide, sans aucun texte autour : {"name":"prénom","emoji":"un emoji","prompt":"la fiche complète, chaque partie séparée par \\n"}`}]);
     let d; try{d=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1))}catch{d={name:'Nouveau perso',emoji:'🎲',prompt:txt}}
     editChar();
     $('fn').value=d.name||''; $('fe').value=d.emoji||'🎲'; $('fp').value=d.prompt||'';
