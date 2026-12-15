@@ -164,7 +164,7 @@ Tes souvenirs de vos échanges passés :\n${mem(c.id)||'(aucun, c\'est le tout d
 async function callAI(messages){
   const key=S.get('key',''), model=S.get('model','');
   if(!key||!model)throw new Error('Ajoute ta clé API et le modèle dans ⚙️');
-  const extra=messages[0].role==='system'?{temperature:0.8,frequency_penalty:0.4,presence_penalty:0.3,repetition_penalty:1.08,min_p:0.05}:{};
+  const extra=messages[0].role==='system'?{temperature:0.8,min_p:0.05}:{};
   const go=async body=>{
     const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',
       headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
