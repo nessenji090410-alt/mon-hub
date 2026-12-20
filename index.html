@@ -21,8 +21,12 @@ button:disabled{opacity:.6}
 .msg{max-width:80%;padding:10px 14px;border-radius:16px;margin:6px 0;white-space:pre-wrap;line-height:1.4}
 .me{cursor:pointer;background:#7c5cff;margin-left:auto;border-bottom-right-radius:4px}
 .ai{background:#2a2a38;border-bottom-left-radius:4px}
+.act{font-style:italic;color:#9b9bab}
+.me .act{color:rgba(255,255,255,.75)}
+.dia{font-weight:600;color:#fff}
 #bar{display:flex;gap:8px;padding:10px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:#1a1a24}
 #bar textarea{flex:1;resize:none;background:#0f0f14;color:#eee;border:1px solid #333;border-radius:12px;padding:10px;font-size:16px;height:44px}
+#star{background:#2a2a38;font-size:18px;padding:8px 12px}
 label{display:block;margin:12px 0 4px;color:#aaa;font-size:13px}
 input,textarea.f{width:100%;background:#1a1a24;color:#eee;border:1px solid #333;border-radius:10px;padding:10px;font-size:16px}
 textarea.f{min-height:140px}
@@ -41,6 +45,7 @@ textarea.f{min-height:140px}
 <div class="view" id="main"></div>
 <div id="bar" class="hidden">
   <textarea id="input" placeholder="Écris un message..."></textarea>
+  <button id="star" type="button">✱</button>
   <button id="send">➤</button>
 </div>
 <script>
@@ -56,6 +61,12 @@ let current=null, backFn=()=>home();
 const saveChars=()=>S.set('chars',chars);
 const hist=id=>S.get('h_'+id,[]), setHist=(id,h)=>S.set('h_'+id,h);
 const mem=id=>S.get('m_'+id,''), setMem=(id,m)=>S.set('m_'+id,m);
+
+function fmt(text){
+  const esc=(text||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return esc.replace(/\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|(«[^»]*»|“[^”]*”|"[^"\n]*")/g,(m,b,a,d)=>
+    b!=null?'<b>'+b+'</b>':a!=null?'<span class="act">'+a+'</span>':'<span class="dia">'+d+'</span>');
+}
 
 function chrome(title,back,chat){
   $('title').textContent=title;
@@ -73,11 +84,24 @@ function home(){
     d.innerHTML='<div class="av"></div><div style="flex:1"><b></b><small></small></div>';
     d.querySelector('.av').textContent=c.emoji;
     d.querySelector('b').textContent=c.name;
-    d.querySelector('small').textContent=h.length?h[h.length-1].content.slice(0,45):'Nouvelle conversation';
+    d.querySelector('small').textContent=h.length?h[h.length-1].content.replace(/\*/g,'').slice(0,45):'Nouvelle conversation';
     d.onclick=()=>openChat(c.id); main.appendChild(d);
   });
   const a=document.createElement('button'); a.textContent='+ Nouveau personnage'; a.style.width='100%';
   a.onclick=()=>editChar(); main.appendChild(a);
+}
+
+function removeEvo(f){
+  const out=[]; let skip=false;
+  f.split('\n').forEach(l=>{
+    if(/^\s*\**\s*Évolution/i.test(l)){skip=true;return;}
+    if(skip){
+      if(!l.trim()||/^\s*(\**\s*Étape|\d+\s*[.)–-]|[-•])/i.test(l))return;
+      skip=false;
+    }
+    out.push(l);
+  });
+  return out.join('\n').replace(/\s+$/,'');
 }
 
 function editChar(id){
@@ -85,6 +109,7 @@ function editChar(id){
   chrome(id?'Modifier':'Nouveau personnage',()=>id?openChat(id):home());
   main.innerHTML=`<label>Nom</label><input id="fn"><label>Emoji</label><input id="fe">
   <label>Personnalité, histoire, façon de parler, relation avec toi</label><textarea class="f" id="fp"></textarea>
+  <button class="ghost" id="fev" style="margin-top:8px">✨ Évolution auto</button>
   <label>À éviter : gestes, tics ou phrases que le perso répète trop (facultatif, séparés par des virgules)</label><textarea class="f" id="fa" style="min-height:90px"></textarea>
   <label>Premier message (facultatif : laisse vide pour que le perso lance la scène lui-même)</label><textarea class="f" id="fg"></textarea>
   <br><br><button id="fs">Enregistrer</button> ${id?'<button class="ghost" id="fd">Supprimer</button>':''}`;
@@ -93,6 +118,39 @@ function editChar(id){
     if(!chars.includes(c))chars.push(c); saveChars(); openChat(c.id)};
   if(id)$('fd').onclick=()=>{if(confirm('Supprimer '+c.name+' et tout son historique ?')){
     chars=chars.filter(x=>x!==c); saveChars(); ['h_','m_','mi_'].forEach(p=>localStorage.removeItem(p+c.id)); home()}};
+  $('fev').onclick=async()=>{
+    const fiche=$('fp').value.trim(), name=$('fn').value.trim()||'le personnage';
+    if(!fiche){alert('Écris d\'abord la fiche du perso.');return;}
+    const has=/^\s*\**\s*Évolution/im.test(fiche);
+    if(has&&!confirm('Cette fiche a déjà une partie Évolution. La remplacer par une nouvelle ?'))return;
+    const b=$('fev'); b.disabled=true; b.textContent='⏳ Écriture en cours…';
+    const souv=id?mem(id):'';
+    try{
+      let evo=(await callAI([{role:'user',content:`Voici la fiche d'un personnage de mon histoire romantique interactive (je suis l'héroïne, je joue mon propre rôle) :\n\n${fiche}\n\n${souv?'Souvenirs actuels de notre histoire :\n'+souv+'\n\n':''}Écris UNIQUEMENT la partie « Évolution » de cette fiche : les 6 grandes étapes de l'ouverture de ${name} envers moi, du tout début de l'histoire jusqu'à une relation solide et assumée.
+
+Pour chaque étape : son attitude envers moi, ce qui peut le faire passer à cette étape (moments partagés, confidences, épreuves), et ce qu'il ne fait PAS encore à ce stade.
+
+Règles :
+- Rythme lent et réaliste, cohérent avec son caractère, ses blessures, sa situation et la mienne.
+- Rien ne se décide à ma place : chaque passage d'étape dépend de ce que l'histoire a vraiment construit, avec mon accord.
+- Pas de scène écrite, pas de dialogue : seulement les étapes.
+
+Format exact, sans rien d'autre avant ou après :
+Évolution : avance dans ces étapes dans l'ordre, sans en sauter, seulement quand l'histoire l'a vraiment amené.
+Étape 1 – titre court : description en une ou deux phrases.
+Étape 2 – …
+(jusqu'à l'étape 6)
+
+En français, sans mise en forme (pas d'astérisques, pas de gras).`}])).replace(/\*\*/g,'').trim();
+      if(!/^\s*Évolution/i.test(evo))evo='Évolution :\n'+evo;
+      const cur=$('fp').value.trim();
+      $('fp').value=(has?removeEvo(cur):cur)+'\n'+evo;
+      b.textContent='✅ Ajoutée en bas de la fiche : relis puis Enregistrer';
+    }catch(e){
+      alert('⚠️ '+(e.message==='ancienne demande ignorée'?'Écriture interrompue (reste sur l\'écran), réessaie.':e.message));
+      b.textContent='✨ Évolution auto';
+    }finally{b.disabled=false}
+  };
 }
 
 function openChat(id){
@@ -110,7 +168,7 @@ function openChat(id){
 }
 function bubble(role,text){
   const d=document.createElement('div'); d.className='msg '+(role==='user'?'me':'ai');
-  d.textContent=text; main.appendChild(d); main.scrollTop=main.scrollHeight; return d;
+  d.innerHTML=fmt(text); main.appendChild(d); main.scrollTop=main.scrollHeight; return d;
 }
 function addRegen(){
   const old=$('regenBtn'); if(old)old.remove();
@@ -138,6 +196,7 @@ function sysPrompt(c){
   return `${c.prompt}\n\nTu es ${c.name}. Reste toujours dans ton personnage. Ne joue jamais à ma place.
 
 Règles d'écriture :
+- Mise en forme : écris tes actions, gestes et descriptions entre *astérisques*, et tes paroles entre « guillemets ».
 - Ne recycle jamais les gestes, tics ou phrases de tes réponses précédentes (même geste répété, même juron, regarder par la fenêtre, attendre en silence, phrases solennelles du genre « pour la première fois de sa vie »). Chaque réponse apporte un geste, un détail ou une idée nouvelle.
 - Varie tes débuts et tes fins : ne commence pas toujours par l'heure ou la même action, ne termine pas toujours par une attente, un juron ou une pensée intérieure en une ligne.
 - Ne recopie jamais mon message, ni en italique ni en citation, au début ou au milieu de ta réponse : réagis directement.
@@ -154,6 +213,7 @@ Règles d'écriture :
 
 Évolution de la relation :
 - Ta fiche décrit qui tu es AU DÉPART de l'histoire. L'« État actuel de la relation » dans tes souvenirs et ce qui s'est passé récemment passent avant la situation de départ.
+- Si ta fiche contient une partie « Évolution », avance dans ses étapes dans l'ordre, sans en sauter ni revenir en arrière : tes souvenirs et nos derniers échanges indiquent à quelle étape nous en sommes.
 - Tiens compte de tout ce que nous avons vécu ensemble : chaque moment partagé, chaque confidence, chaque fois que je suis restée ou revenue te rapproche de moi.
 - Ouvre-toi peu à peu : plus de confidences, d'attention, de douceur, de vulnérabilité et d'initiatives envers moi, au rythme de l'histoire, sans brûler les étapes.
 - Ne reviens pas en arrière sans raison dans l'histoire : ne redeviens pas froid ou distant comme au premier jour. Ton caractère de fond reste le même, mais ta façon d'être avec moi change.${c.avoid?`\n\nINTERDIT ABSOLU pour ${c.name} : n'écris jamais ces gestes ou expressions, même reformulés : ${c.avoid}`:''}
@@ -187,7 +247,7 @@ async function startScene(){
     const rep=await callAI([{role:'system',content:sysPrompt(c)},
       {role:'user',content:"(Lance la scène : écris le tout premier message de l'histoire, avec tes actions entre astérisques et tes dialogues, en respectant ta fiche et la situation de départ. Ne joue pas à ma place.)"}]);
     if(hist(c.id).length){wait.remove();return;}
-    wait.textContent=rep; setHist(c.id,[{role:'assistant',content:rep}]); addRegen();
+    wait.innerHTML=fmt(rep); setHist(c.id,[{role:'assistant',content:rep}]); addRegen();
   }catch(e){
     if(e.message==='ancienne demande ignorée'){wait.remove();return;}
     wait.textContent='⚠️ '+e.message+' (reviens en arrière et réessaie)'}
@@ -289,7 +349,7 @@ async function reply(c,h,wait){
     }
     const cur=hist(c.id);
     if(cur.length&&cur[cur.length-1].role==='assistant'){wait.remove();return;}
-    wait.textContent=rep; cur.push({role:'assistant',content:rep}); setHist(c.id,cur);
+    wait.innerHTML=fmt(rep); cur.push({role:'assistant',content:rep}); setHist(c.id,cur);
     addRegen(); updateMemory(c,cur).catch(()=>{});
   }catch(e){
     if(e.message==='ancienne demande ignorée'){wait.remove();return;}
@@ -390,6 +450,19 @@ $('setBtn').onclick=()=>{
 };
 
 $('send').onclick=send;
+
+function addStars(){
+  const ta=$('input'), v=ta.value;
+  let s=ta.selectionStart, e=ta.selectionEnd;
+  if(s==null){s=e=v.length;}
+  if(s!==e){ta.setRangeText('*'+v.slice(s,e)+'*',s,e,'end');}
+  else{ta.setRangeText('**',s,e,'start'); ta.selectionStart=ta.selectionEnd=s+1;}
+  ta.focus();
+}
+$('star').addEventListener('touchstart',e=>{e.preventDefault(); addStars();},{passive:false});
+$('star').addEventListener('mousedown',e=>e.preventDefault());
+$('star').addEventListener('click',e=>{e.preventDefault(); addStars();});
+
 main.addEventListener('click',e=>{
   const el=e.target.closest('.me'); if(!el||!current)return;
   const n=[...main.querySelectorAll('.me')].indexOf(el);
