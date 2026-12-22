@@ -640,3 +640,18 @@ $('memBtn').onclick=()=>{
   main.appendChild(b);
 };
 </script>
+<style>.ai{cursor:pointer}</style>
+<script>
+main.addEventListener('click',e=>{
+  const el=e.target.closest('.ai'); if(!el||!current)return;
+  if(String(window.getSelection()))return;
+  const n=[...main.querySelectorAll('.ai')].indexOf(el);
+  const m=hist(current.id).filter(x=>x.role==='assistant')[n];
+  if(!m)return;
+  navigator.clipboard.writeText(m.content).then(()=>{
+    const t=document.createElement('div'); t.textContent='✅ Message copié';
+    t.style.cssText='position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--hot);color:var(--onhot);padding:10px 18px;border-radius:20px;font-size:14px;z-index:9';
+    document.body.appendChild(t); setTimeout(()=>t.remove(),1500);
+  }).catch(()=>alert('Copie impossible, réessaie'));
+});
+</script>
