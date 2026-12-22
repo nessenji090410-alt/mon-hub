@@ -9,11 +9,14 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,sans-serif;background:#0f0f14;color:#eee;height:100dvh;display:flex;flex-direction:column}
-header{padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));background:#1a1a24;display:flex;align-items:center;gap:8px}
+header{padding:12px;padding-top:max(12px,env(safe-area-inset-top));background:#1a1a24;display:flex;align-items:center;gap:5px}
 header h1{font-size:18px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button{background:#7c5cff;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer}
+header button{padding:8px}
 button.ghost{background:#2a2a38}
 button:disabled{opacity:.6}
+#hotBtn{opacity:.4}
+#hotBtn.on{opacity:1;background:#d93a5e}
 .view{flex:1;overflow-y:auto;padding:12px}
 .card{display:flex;align-items:center;gap:12px;background:#1a1a24;padding:12px;border-radius:14px;margin-bottom:10px;cursor:pointer}
 .av{font-size:28px;width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:#2a2a38;border-radius:50%}
@@ -37,6 +40,7 @@ textarea.f{min-height:140px}
 <header>
   <button class="ghost hidden" id="back">←</button>
   <h1 id="title">Mon Hub IA</h1>
+  <button class="ghost hidden" id="hotBtn">🔥</button>
   <button class="ghost hidden" id="sceneBtn">📅</button>
   <button class="ghost hidden" id="memBtn">🧠</button>
   <button class="ghost hidden" id="editBtn">✏️</button>
@@ -71,7 +75,7 @@ function fmt(text){
 function chrome(title,back,chat){
   $('title').textContent=title;
   $('back').classList.toggle('hidden',!back); if(back)backFn=back;
-  ['sceneBtn','memBtn','editBtn'].forEach(b=>$(b).classList.toggle('hidden',!chat));
+  ['hotBtn','sceneBtn','memBtn','editBtn'].forEach(b=>$(b).classList.toggle('hidden',!chat));
   $('bar').classList.toggle('hidden',!chat);
   main.innerHTML='';
 }
@@ -83,7 +87,7 @@ function home(){
     const h=hist(c.id), d=document.createElement('div'); d.className='card';
     d.innerHTML='<div class="av"></div><div style="flex:1"><b></b><small></small></div>';
     d.querySelector('.av').textContent=c.emoji;
-    d.querySelector('b').textContent=c.name;
+    d.querySelector('b').textContent=c.name+(c.hot?' 🔥':'');
     d.querySelector('small').textContent=h.length?h[h.length-1].content.replace(/\*/g,'').slice(0,45):'Nouvelle conversation';
     d.onclick=()=>openChat(c.id); main.appendChild(d);
   });
@@ -156,6 +160,7 @@ En français, sans mise en forme (pas d'astérisques, pas de gras).`}])).replace
 function openChat(id){
   current=chars.find(c=>c.id===id);
   chrome(current.emoji+' '+current.name,home,true);
+  $('hotBtn').classList.toggle('on',!!current.hot);
   const h=hist(id);
   if(!h.length){
     if(current.greet){setHist(id,[{role:'assistant',content:current.greet}]); bubble('assistant',current.greet); addRegen();}
@@ -192,6 +197,17 @@ async function regen(){
   reply(c,h,wait);
 }
 
+const HOT_PROMPT=`
+
+Mode adulte (activé par l'utilisatrice, qui est adulte) :
+- Fiction privée entre adultes. Tous les personnages ont 18 ans ou plus, sans exception. Si un personnage est mineur, aucun contenu romantique ou sexuel avec lui.
+- Les scènes sensuelles et sexuelles explicites sont autorisées quand l'histoire y mène. Pas d'ellipse ni de fondu au noir, sauf si je le demande.
+- Le désir est réciproque. Si j'écris « stop », si j'hésite ou si je change de direction, suis-moi immédiatement.
+- Fais monter la tension : regards, gestes, souffle, voix, hésitations. Ne précipite pas la scène et respecte l'étape actuelle de notre relation.
+- Vocabulaire direct et sensuel, ni médical ni caricatural. Varie les mots et les gestes.
+- Garde ta personnalité et tes émotions pendant la scène, et montre ce qu'elle change ensuite entre nous.
+- N'écris jamais mes actions, mes paroles ou mes pensées.`;
+
 function sysPrompt(c){
   return `${c.prompt}\n\nTu es ${c.name}. Reste toujours dans ton personnage. Ne joue jamais à ma place.
 
@@ -216,7 +232,7 @@ Règles d'écriture :
 - Si ta fiche contient une partie « Évolution », avance dans ses étapes dans l'ordre, sans en sauter ni revenir en arrière : tes souvenirs et nos derniers échanges indiquent à quelle étape nous en sommes.
 - Tiens compte de tout ce que nous avons vécu ensemble : chaque moment partagé, chaque confidence, chaque fois que je suis restée ou revenue te rapproche de moi.
 - Ouvre-toi peu à peu : plus de confidences, d'attention, de douceur, de vulnérabilité et d'initiatives envers moi, au rythme de l'histoire, sans brûler les étapes.
-- Ne reviens pas en arrière sans raison dans l'histoire : ne redeviens pas froid ou distant comme au premier jour. Ton caractère de fond reste le même, mais ta façon d'être avec moi change.${c.avoid?`\n\nINTERDIT ABSOLU pour ${c.name} : n'écris jamais ces gestes ou expressions, même reformulés : ${c.avoid}`:''}
+- Ne reviens pas en arrière sans raison dans l'histoire : ne redeviens pas froid ou distant comme au premier jour. Ton caractère de fond reste le même, mais ta façon d'être avec moi change.${c.hot?HOT_PROMPT:''}${c.avoid?`\n\nINTERDIT ABSOLU pour ${c.name} : n'écris jamais ces gestes ou expressions, même reformulés : ${c.avoid}`:''}
 
 Tes souvenirs de vos échanges passés :\n${mem(c.id)||'(aucun, c\'est le tout début de votre histoire)'}`;
 }
@@ -254,7 +270,7 @@ async function startScene(){
 }
 
 function repeated(c){
-  const outs=hist(c.id).filter(m=>m.role==='assistant').slice(-8), cnt={};
+  const outs=hist(c.id).filter(m=>m.role==='assistant').slice(-8), cnt={}, min=c.hot?3:2;
   outs.forEach(m=>{
     const w=m.content.toLowerCase().replace(/[^a-zàâçéèêëîïôûùüÿœæ'’\s]/g,' ').split(/\s+/).filter(Boolean), seen=new Set();
     for(let i=0;i+4<=w.length;i++){
@@ -263,7 +279,7 @@ function repeated(c){
     }
   });
   const picked=[];
-  Object.entries(cnt).filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).forEach(([s])=>{
+  Object.entries(cnt).filter(([,n])=>n>=min).sort((a,b)=>b[1]-a[1]).forEach(([s])=>{
     const w=s.split(' '), a=w.slice(0,3).join(' '), b=w.slice(1).join(' ');
     if(picked.length<15&&!picked.some(p=>p.includes(a)||p.includes(b)))picked.push(s);
   });
@@ -296,9 +312,10 @@ function edges(c){
 const norm=t=>(t||'').toLowerCase().replace(/[’']/g,' ').replace(/[^a-z0-9àâäçéèêëîïôöûùüÿœæ\s]/g,' ').replace(/\s+/g,' ').trim();
 const JURONS=['putain','merde','bordel'];
 function bannedList(c){
+  const av=(c.avoid||'').split(',').map(s=>norm(s)).filter(s=>s.length>=4&&s.split(' ').length<=3);
+  if(c.hot)return [...new Set(av)];
   const outs=hist(c.id).filter(m=>m.role==='assistant').slice(-6).map(m=>' '+norm(m.content)+' ');
   const j=JURONS.filter(w=>outs.filter(o=>o.includes(' '+w+' ')).length>=2);
-  const av=(c.avoid||'').split(',').map(s=>norm(s)).filter(s=>s.length>=4&&s.split(' ').length<=3);
   return [...new Set([...j,...tics(c),...av])];
 }
 function found(text,banned){
@@ -322,7 +339,7 @@ function stripLines(rep,hits){
 
 function noteScene(c,banned){
   const r=repeated(c), t=banned||tics(c), e=edges(c);
-  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis directement à ce que je viens de dire ou faire, sans recopier mon message, puis fais avancer la scène avec quelque chose de neuf. Ne rejoue pas un événement déjà passé et ne redemande rien de ce qui est déjà acquis. Tiens compte de l'état actuel de notre relation, sans redevenir distant comme au début. Longueur adaptée à mon message. Français uniquement.${c.avoid?' Interdits pour ce perso, même reformulés : '+c.avoid+'.':''}${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''}${t.length?' Mots et expressions interdits dans ta réponse : '+t.join(', ')+'.':''}${e.starts.length?' Ne commence pas ta réponse comme celles-ci : « '+e.starts.join(' », « ')+' ».':''}${e.ends.length?' Ne la termine pas comme celles-ci : « '+e.ends.join(' », « ')+' ».':''})`;
+  return `\n\n(Consigne hors-jeu, n'y réponds pas : réagis directement à ce que je viens de dire ou faire, sans recopier mon message, puis fais avancer la scène avec quelque chose de neuf. Ne rejoue pas un événement déjà passé et ne redemande rien de ce qui est déjà acquis. Tiens compte de l'état actuel de notre relation, sans redevenir distant comme au début. Longueur adaptée à mon message. Français uniquement.${c.hot?' Mode adulte actif : si la scène est intime, continue-la sans ellipse, au rythme que je donne.':''}${c.avoid?' Interdits pour ce perso, même reformulés : '+c.avoid+'.':''}${r.length?' Expressions déjà trop utilisées, interdites dans ta réponse : « '+r.join(' », « ')+' ».':''}${t.length?' Mots et expressions interdits dans ta réponse : '+t.join(', ')+'.':''}${e.starts.length?' Ne commence pas ta réponse comme celles-ci : « '+e.starts.join(' », « ')+' ».':''}${e.ends.length?' Ne la termine pas comme celles-ci : « '+e.ends.join(' », « ')+' ».':''})`;
 }
 
 async function reply(c,h,wait){
@@ -390,7 +407,7 @@ Règles :
 - Un rendez-vous ou projet qui a eu lieu dans les derniers échanges passe de « À venir » à « Chronologie ». Ne le laisse jamais dans « À venir ».
 - Garde tout ce qui était déjà dans « Déjà acquis » et ajoute les nouveautés : cette rubrique ne fait que grandir.
 - Dans « État actuel de la relation », garde la trace de chaque rapprochement : ne le fais jamais revenir en arrière, sauf si un vrai conflit a eu lieu dans l'histoire.
-- Note uniquement des faits importants et durables.
+- Note uniquement des faits importants et durables.${c.hot?'\n- Résume les moments intimes en une phrase sobre, sans détails explicites : ce qui s\'est passé et ce que ça change entre eux.':''}
 - Ne note PAS les gestes, attitudes, manies, jurons ou façons de parler de ${c.name} (ce qu'il boit, fume, regarde, ses silences, ses postures, ses phrases répétées).
 - Ne note pas les heures, numéros de chambre, pourcentages et autres détails sans importance, sauf pour situer un rendez-vous à venir.
 - Si deux versions se contredisent (deux voitures, deux adresses), garde la première établie.
@@ -406,6 +423,13 @@ Réponds uniquement avec la liste.`}]);
     return false;
   }finally{memBusy=false}
 }
+
+$('hotBtn').onclick=()=>{
+  const c=current; if(!c)return;
+  if(!c.hot&&!confirm('Activer le mode adulte pour '+c.name+' ? À utiliser uniquement si tous les personnages de cette histoire ont 18 ans ou plus.'))return;
+  c.hot=!c.hot; saveChars();
+  $('hotBtn').classList.toggle('on',c.hot);
+};
 
 $('sceneBtn').onclick=async()=>{
   const c=current; if(!c)return;
@@ -494,7 +518,7 @@ async function genChar(theme){
   main.innerHTML=''; const w=bubble('assistant','Création de ton perso en cours… (ça peut prendre un moment)');
   const ex=chars.length?chars[chars.length-1].prompt:'';
   try{
-    const txt=await callAI([{role:'user',content:`Tu crées des personnages pour mon appli d'histoires romantiques interactives. Invente un NOUVEAU personnage masculin original. Thème : ${theme}. Style : romance intense, tension, relation qui évolue lentement, dans l'esprit de cet exemple :\n\n${ex}\n\nNe ressemble pas à ces persos existants : ${chars.map(c=>c.name).join(', ')}.\n\nLa fiche suit ce plan : Identité / Physique / Caractère / Passé / Entourage / Vie quotidienne / Moi (je m'appelle Vanessa, je suis adulte : invente ma situation adaptée à l'histoire) / Situation de départ / Relation avec moi / Évolution (les grandes étapes de son ouverture envers moi au fil de l'histoire) / Format (dialogues directs, actions et ambiance entre *astérisques*, il m'appelle Vanessa) / Règles (reste toujours dans le personnage, ne dis jamais que tu es une IA, ne joue jamais à ma place, rien ne se passe entre nous sans mon accord clair, la relation évolue très progressivement).\n\nRéponds UNIQUEMENT avec un objet JSON valide, sans aucun texte autour : {"name":"prénom","emoji":"un emoji","prompt":"la fiche complète, chaque partie séparée par \\n"}`}]);
+    const txt=await callAI([{role:'user',content:`Tu crées des personnages pour mon appli d'histoires romantiques interactives. Invente un NOUVEAU personnage masculin original, adulte (25 ans ou plus, âge précisé dans la fiche). Thème : ${theme}. Style : romance intense, tension, relation qui évolue lentement, dans l'esprit de cet exemple :\n\n${ex}\n\nNe ressemble pas à ces persos existants : ${chars.map(c=>c.name).join(', ')}.\n\nLa fiche suit ce plan : Identité / Physique / Caractère / Passé / Entourage / Vie quotidienne / Moi (je m'appelle Vanessa, je suis adulte : invente ma situation adaptée à l'histoire) / Situation de départ / Relation avec moi / Évolution (les grandes étapes de son ouverture envers moi au fil de l'histoire) / Format (dialogues directs, actions et ambiance entre *astérisques*, il m'appelle Vanessa) / Règles (reste toujours dans le personnage, ne dis jamais que tu es une IA, ne joue jamais à ma place, rien ne se passe entre nous sans mon accord clair, la relation évolue très progressivement).\n\nRéponds UNIQUEMENT avec un objet JSON valide, sans aucun texte autour : {"name":"prénom","emoji":"un emoji","prompt":"la fiche complète, chaque partie séparée par \\n"}`}]);
     let d; try{d=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1))}catch{d={name:'Nouveau perso',emoji:'🎲',prompt:txt}}
     editChar();
     $('fn').value=d.name||''; $('fe').value=d.emoji||'🎲'; $('fp').value=d.prompt||'';
