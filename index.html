@@ -621,3 +621,22 @@ editChar=function(id){
   if(id)add('📤 Fiche + souvenirs',true);
 };
 </script>
+<script>
+const _memView2=$('memBtn').onclick;
+$('memBtn').onclick=()=>{
+  _memView2();
+  const c=current, b=document.createElement('button');
+  b.className='ghost';
+  b.textContent='🔁 Recommencer l\'histoire';
+  b.style.cssText='display:block;margin-top:12px';
+  b.onclick=()=>{
+    if(busy||memBusy){alert('Une réponse est en cours, réessaie dans un instant.');return;}
+    if(!confirm('Recommencer l\'histoire avec '+c.name+' ? La conversation ET les souvenirs seront effacés. La fiche reste.'))return;
+    setHist(c.id,[]);
+    setMem(c.id,'');
+    S.set('mi_'+c.id,0);
+    openChat(c.id);
+  };
+  main.appendChild(b);
+};
+</script>
