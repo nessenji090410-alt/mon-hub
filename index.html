@@ -594,3 +594,30 @@ home();
 </script>
 </body>
 </html>
+<script>
+const _editChar=editChar;
+editChar=function(id){
+  _editChar(id);
+  const add=(label,withMem)=>{
+    const b=document.createElement('button');
+    b.className='ghost'; b.textContent=label;
+    b.style.cssText='display:block;width:100%;margin-top:10px';
+    b.onclick=async()=>{
+      const v=i=>$(i).value.trim(), nom=v('fn')||'Sans nom';
+      let t='FICHE DU PERSO : '+nom+' '+v('fe')+'\n\n'+v('fp');
+      if(v('fa'))t+='\n\n=== À ÉVITER ===\n'+v('fa');
+      if(v('fg'))t+='\n\n=== PREMIER MESSAGE ===\n'+v('fg');
+      if(withMem)t+='\n\n=== SOUVENIRS ===\n'+(mem(id)||'(aucun)');
+      if(navigator.share){
+        try{await navigator.share({title:'Fiche de '+nom,text:t});return;}
+        catch(e){if(e.name==='AbortError')return;}
+      }
+      try{await navigator.clipboard.writeText(t); b.textContent='✅ Fiche copiée !'; setTimeout(()=>{b.textContent=label},2000);}
+      catch{alert('Partage impossible, réessaie');}
+    };
+    main.appendChild(b);
+  };
+  add('📤 Partager la fiche',false);
+  if(id)add('📤 Fiche + souvenirs',true);
+};
+</script>
