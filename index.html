@@ -5,41 +5,66 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mon Hub">
+<meta name="theme-color" content="#F7F5F4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#271F1B" media="(prefers-color-scheme: dark)">
 <title>Mon Hub IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;1,400&family=Poiret+One&display=swap">
 <style>
+:root{
+  color-scheme:light dark;
+  --bk:#EFECEB;--hd:#F7F5F4;--cd:#FFFFFF;--bd:#DDD8D5;--tx:#2B2624;--mu:#746B67;
+  --ac:#8A6D35;--on:#FFFFFF;--hot:#5A2C12;--onhot:#FFF6EE;--av:#F1EADD;
+  --me:#D9CFC8;--met:#3A2E29;--mea:#5E504A;--lg:#3A3330;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bk:#1C1512;--hd:#271F1B;--cd:#2E2521;--bd:#443731;--tx:#F1E9E4;--mu:#B5A69E;
+    --ac:#8A6D35;--on:#FFFFFF;--hot:#9A4A24;--onhot:#FFF6EE;--av:#40342B;
+    --me:#574840;--met:#FBF3EE;--mea:#D3C4BB;--lg:#EADFD8;
+  }
+}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,sans-serif;background:#0f0f14;color:#eee;height:100dvh;display:flex;flex-direction:column}
-header{padding:12px;padding-top:max(12px,env(safe-area-inset-top));background:#1a1a24;display:flex;align-items:center;gap:5px}
-header h1{font-size:18px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-button{background:#7c5cff;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer}
-header button{padding:8px}
-button.ghost{background:#2a2a38}
+body{font-family:'Montserrat',system-ui,sans-serif;font-size:15px;background:var(--bk);color:var(--tx);height:100dvh;display:flex;flex-direction:column}
+header{padding:12px;padding-top:max(12px,env(safe-area-inset-top));background:var(--hd);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:5px}
+header h1{font-size:16px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1.logo{font-family:'Poiret One','Montserrat',sans-serif;font-weight:400;font-size:34px;line-height:1.2;text-align:center;padding-left:36px;color:var(--lg)}
+button{font-family:inherit;background:var(--ac);color:var(--on);border:1px solid transparent;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:500;cursor:pointer}
+button.ghost{background:var(--cd);color:var(--tx);border-color:var(--bd)}
+header button{padding:7px;border-radius:12px}
 button:disabled{opacity:.6}
-#hotBtn{opacity:.4}
-#hotBtn.on{opacity:1;background:#d93a5e}
-.view{flex:1;overflow-y:auto;padding:12px}
-.card{display:flex;align-items:center;gap:12px;background:#1a1a24;padding:12px;border-radius:14px;margin-bottom:10px;cursor:pointer}
-.av{font-size:28px;width:48px;height:48px;display:flex;align-items:center;justify-content:center;background:#2a2a38;border-radius:50%}
-.card small{color:#999;display:block;margin-top:2px}
-.msg{max-width:80%;padding:10px 14px;border-radius:16px;margin:6px 0;white-space:pre-wrap;line-height:1.4}
-.me{cursor:pointer;background:#7c5cff;margin-left:auto;border-bottom-right-radius:4px}
-.ai{background:#2a2a38;border-bottom-left-radius:4px}
-.act{font-style:italic;color:#9b9bab}
-.me .act{color:rgba(255,255,255,.75)}
-.dia{font-weight:600;color:#fff}
-#bar{display:flex;gap:8px;padding:10px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:#1a1a24}
-#bar textarea{flex:1;resize:none;background:#0f0f14;color:#eee;border:1px solid #333;border-radius:12px;padding:10px;font-size:16px;height:44px}
-#star{background:#2a2a38;font-size:18px;padding:8px 12px}
-label{display:block;margin:12px 0 4px;color:#aaa;font-size:13px}
-input,textarea.f{width:100%;background:#1a1a24;color:#eee;border:1px solid #333;border-radius:10px;padding:10px;font-size:16px}
-textarea.f{min-height:140px}
+#hotBtn{opacity:.45}
+#hotBtn.on{opacity:1;background:var(--hot);border-color:var(--hot)}
+.view{flex:1;overflow-y:auto;padding:14px}
+.card{display:flex;align-items:center;gap:12px;background:var(--cd);border:1px solid var(--bd);padding:12px;border-radius:18px;margin-bottom:10px;cursor:pointer}
+.card b{font-weight:600}
+.av{font-size:26px;width:50px;height:50px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--av);border-radius:50%}
+.card small{color:var(--mu);display:block;margin-top:3px;font-size:12px}
+.msg{width:fit-content;max-width:84%;padding:11px 15px;border-radius:18px;margin:8px 0;white-space:pre-wrap;overflow-wrap:break-word;line-height:1.55}
+.me{cursor:pointer;background:var(--me);color:var(--met);margin-left:auto;border-bottom-right-radius:6px}
+.ai{background:var(--cd);border:1px solid var(--bd);border-bottom-left-radius:6px}
+.act{font-style:italic;color:var(--mu)}
+.me .act{color:var(--mea)}
+.dia{font-weight:500;color:var(--tx)}
+.me .dia{color:var(--met)}
+#bar{display:flex;align-items:center;gap:8px;padding:10px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--hd);border-top:1px solid var(--bd)}
+#bar textarea{font-family:inherit;flex:1;min-width:0;resize:none;background:var(--cd);color:var(--tx);border:1px solid var(--bd);border-radius:22px;padding:11px 16px;font-size:16px;height:46px}
+#bar button{width:44px;height:44px;flex:none;padding:0;border-radius:50%;font-size:18px}
+#star{background:var(--cd);color:var(--ac);border-color:var(--bd)}
+#send{background:var(--hot);color:var(--onhot)}
+label{display:block;margin:14px 0 5px;color:var(--mu);font-size:13px}
+input,textarea.f{font-family:inherit;width:100%;background:var(--cd);color:var(--tx);border:1px solid var(--bd);border-radius:14px;padding:11px;font-size:16px}
+textarea.f{min-height:140px;line-height:1.5}
+input:focus,textarea:focus{outline:2px solid var(--ac);outline-offset:-1px}
+::placeholder{color:var(--mu);opacity:1}
 .hidden{display:none!important}
 </style>
 </head>
 <body>
 <header>
   <button class="ghost hidden" id="back">←</button>
-  <h1 id="title">Mon Hub IA</h1>
+  <h1 id="title" class="logo">Vanessa</h1>
   <button class="ghost hidden" id="hotBtn">🔥</button>
   <button class="ghost hidden" id="sceneBtn">📅</button>
   <button class="ghost hidden" id="memBtn">🧠</button>
@@ -48,9 +73,9 @@ textarea.f{min-height:140px}
 </header>
 <div class="view" id="main"></div>
 <div id="bar" class="hidden">
-  <textarea id="input" placeholder="Écris un message..."></textarea>
+  <textarea id="input" placeholder="Parle ou *agis*…"></textarea>
   <button id="star" type="button">✱</button>
-  <button id="send">➤</button>
+  <button id="send" aria-label="Envoyer">&#9829;&#xFE0E;</button>
 </div>
 <script>
 const S={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}},
@@ -66,14 +91,19 @@ const saveChars=()=>S.set('chars',chars);
 const hist=id=>S.get('h_'+id,[]), setHist=(id,h)=>S.set('h_'+id,h);
 const mem=id=>S.get('m_'+id,''), setMem=(id,m)=>S.set('m_'+id,m);
 
-function fmt(text){
+function fmt(text,mine){
   const esc=(text||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  if(mine){
+    return esc.replace(/\*\*/g,'*').split(/(\*[^*]+\*)/).map(p=>
+      /^\*[^*]+\*$/.test(p)?'<span class="act">'+p.slice(1,-1)+'</span>':p.trim()?'<span class="dia">'+p+'</span>':p).join('');
+  }
   return esc.replace(/\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|(«[^»]*»|“[^”]*”|"[^"\n]*")/g,(m,b,a,d)=>
     b!=null?'<b>'+b+'</b>':a!=null?'<span class="act">'+a+'</span>':'<span class="dia">'+d+'</span>');
 }
 
 function chrome(title,back,chat){
   $('title').textContent=title;
+  $('title').classList.toggle('logo',!back);
   $('back').classList.toggle('hidden',!back); if(back)backFn=back;
   ['hotBtn','sceneBtn','memBtn','editBtn'].forEach(b=>$(b).classList.toggle('hidden',!chat));
   $('bar').classList.toggle('hidden',!chat);
@@ -82,10 +112,10 @@ function chrome(title,back,chat){
 $('back').onclick=()=>backFn();
 
 function home(){
-  current=null; chrome('Mon Hub IA');
+  current=null; chrome('Vanessa');
   chars.forEach(c=>{
     const h=hist(c.id), d=document.createElement('div'); d.className='card';
-    d.innerHTML='<div class="av"></div><div style="flex:1"><b></b><small></small></div>';
+    d.innerHTML='<div class="av"></div><div style="flex:1;min-width:0"><b></b><small></small></div>';
     d.querySelector('.av').textContent=c.emoji;
     d.querySelector('b').textContent=c.name+(c.hot?' 🔥':'');
     d.querySelector('small').textContent=h.length?h[h.length-1].content.replace(/\*/g,'').slice(0,45):'Nouvelle conversation';
@@ -173,7 +203,7 @@ function openChat(id){
 }
 function bubble(role,text){
   const d=document.createElement('div'); d.className='msg '+(role==='user'?'me':'ai');
-  d.innerHTML=fmt(text); main.appendChild(d); main.scrollTop=main.scrollHeight; return d;
+  d.innerHTML=fmt(text,role==='user'); main.appendChild(d); main.scrollTop=main.scrollHeight; return d;
 }
 function addRegen(){
   const old=$('regenBtn'); if(old)old.remove();
@@ -210,6 +240,11 @@ Mode adulte (activé par l'utilisatrice, qui est adulte) :
 
 function sysPrompt(c){
   return `${c.prompt}\n\nTu es ${c.name}. Reste toujours dans ton personnage. Ne joue jamais à ma place.
+
+Comment lire mes messages :
+- Ce qui est entre *astérisques* est ce que je fais, ce que je montre ou ce que je ressens.
+- Tout le reste est ce que je te dis à voix haute (ou ce que je t'écris, si nous sommes par SMS), même sans guillemets. Seule exception : les consignes hors-jeu entre parenthèses.
+- Tu ne peux pas lire dans mes pensées : si je décris une pensée ou une émotion, réagis seulement à ce qui se voit ou s'entend.
 
 Règles d'écriture :
 - Mise en forme : écris tes actions, gestes et descriptions entre *astérisques*, et tes paroles entre « guillemets ».
@@ -394,7 +429,7 @@ async function updateMemory(c,h,force){
   S.set('mi_'+c.id,h.length);
   const txt=h.slice(start).map(m=>(m.role==='user'?'Utilisateur':c.name)+' : '+m.content).join('\n');
   try{
-    const nm=await callAI([{role:'user',content:`Souvenirs actuels de ${c.name} :\n${mem(c.id)||'(aucun)'}\n\nDerniers échanges :\n${txt}\n\n${force?'IMPORTANT : la scène en cours vient de se terminer. Ajoute-la à la Chronologie comme un événement PASSÉ et mets à jour la Situation actuelle.\n\n':''}Réécris la liste COMPLÈTE et à jour des souvenirs de ${c.name}, avec exactement ces rubriques :
+    const nm=await callAI([{role:'user',content:`Souvenirs actuels de ${c.name} :\n${mem(c.id)||'(aucun)'}\n\nDerniers échanges (dans les messages de l'utilisateur, ce qui est entre *astérisques* est une action, le reste est ce qu'il dit) :\n${txt}\n\n${force?'IMPORTANT : la scène en cours vient de se terminer. Ajoute-la à la Chronologie comme un événement PASSÉ et mets à jour la Situation actuelle.\n\n':''}Réécris la liste COMPLÈTE et à jour des souvenirs de ${c.name}, avec exactement ces rubriques :
 👤 Ce qu'il sait de l'utilisateur (prénom, goûts, vie, caractère)
 🧍 Qui est ${c.name} (situation, entourage, lieux, voitures)
 📅 Chronologie : les événements déjà vécus ensemble, dans l'ordre, au passé, numérotés (avec Jour 1, Jour 2… quand c'est possible). Tout ce qui est ici est TERMINÉ.
@@ -461,7 +496,7 @@ $('editBtn').onclick=()=>editChar(current.id);
 $('setBtn').onclick=()=>{
   chrome('Réglages',home);
   main.innerHTML=`<label>Clé API OpenRouter</label><input id="sk" type="password">
-  <label>Modèle (identifiant copié sur openrouter.ai/models)</label><input id="sm" placeholder="fournisseur/nom-du-modele:free">
+  <label>Modèle (identifiant copié sur openrouter.ai/models)</label><input id="sm" placeholder="fournisseur/nom-du-modele">
   <br><br><button id="ss">Enregistrer</button>
   <label>Sauvegarde (persos, conversations, souvenirs)</label>
   <button class="ghost" id="ex">Exporter</button> <input type="file" id="im" accept=".json" style="margin-top:8px">`;
@@ -511,7 +546,7 @@ home=function(){
 function surprise(){
   chrome('🎲 Perso surprise',home);
   main.innerHTML='<label>Choisis un thème</label>';
-  THEMES.forEach(t=>{const b=document.createElement('button'); b.textContent=t;
+  THEMES.forEach(t=>{const b=document.createElement('button'); b.className='ghost'; b.textContent=t;
     b.style.cssText='display:block;width:100%;margin:8px 0'; b.onclick=()=>genChar(t); main.appendChild(b);});
 }
 async function genChar(theme){
