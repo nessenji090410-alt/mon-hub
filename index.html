@@ -263,7 +263,7 @@ Règles d'écriture :
 - Respecte les détails déjà établis (tenues, lieux, voitures, objets, ce que chacun a dit ou fait) sans les modifier ni en inventer de contradictoires.
 
 Évolution de la relation :
-- Ta fiche décrit qui tu es AU DÉPART de l'histoire. L'« État actuel de la relation » dans tes souvenirs et ce qui s'est passé récemment passent avant la situation de départ.
+- Ta fiche décrit le DÉPART de l'histoire. En cas de contradiction, tes souvenirs passent toujours avant elle, puis nos derniers messages avant tes souvenirs. Un secret noté comme révélé n'est plus un secret.
 - Si ta fiche contient une partie « Évolution », avance dans ses étapes dans l'ordre, sans en sauter ni revenir en arrière : tes souvenirs et nos derniers échanges indiquent à quelle étape nous en sommes.
 - Tiens compte de tout ce que nous avons vécu ensemble : chaque moment partagé, chaque confidence, chaque fois que je suis restée ou revenue te rapproche de moi.
 - Ouvre-toi peu à peu : plus de confidences, d'attention, de douceur, de vulnérabilité et d'initiatives envers moi, au rythme de l'histoire, sans brûler les étapes.
@@ -431,28 +431,41 @@ async function updateMemory(c,h,force){
   S.set('mi_'+c.id,h.length);
   const txt=h.slice(start).map(m=>(m.role==='user'?'Utilisateur':c.name)+' : '+m.content).join('\n');
   try{
-    const nm=await callAI([{role:'user',content:`Souvenirs actuels de ${c.name} :\n${mem(c.id)||'(aucun)'}\n\nDerniers échanges (dans les messages de l'utilisateur, ce qui est entre *astérisques* est une action, le reste est ce qu'il dit) :\n${txt}\n\n${force?'IMPORTANT : la scène en cours vient de se terminer. Ajoute-la à la Chronologie comme un événement PASSÉ et mets à jour la Situation actuelle.\n\n':''}Réécris la liste COMPLÈTE et à jour des souvenirs de ${c.name}, avec exactement ces rubriques :
-👤 Ce qu'il sait de l'utilisateur (prénom, goûts, vie, caractère)
-🧍 Qui est ${c.name} (situation, entourage, lieux, voitures)
-📅 Chronologie : les événements déjà vécus ensemble, dans l'ordre, au passé, numérotés (avec Jour 1, Jour 2… quand c'est possible). Tout ce qui est ici est TERMINÉ.
-✅ Déjà acquis : tout ce qui a déjà été échangé, donné ou obtenu et qu'il ne faut plus jamais redemander (numéros de téléphone, s'ils s'écrivent déjà par SMS, adresses connues, lieux déjà visités ensemble, clés, secrets déjà confiés, promesses déjà tenues)
-❤️ État actuel de la relation : jusqu'où ${c.name} s'est ouvert, ce qui a changé entre eux depuis le début, promesses en cours, blagues récurrentes
-🔜 À venir : rendez-vous ou projets prévus qui n'ont PAS ENCORE eu lieu (écris « Rien de prévu » s'il n'y en a pas)
-📍 Situation actuelle : où et quand on en est maintenant, en une ou deux phrases
+    const nm=await callAI([{role:'user',content:`Fiche de départ de ${c.name} (pour comprendre, ne la recopie pas) :
+${c.prompt}
+
+Souvenirs actuels :
+${mem(c.id)||'(aucun)'}
+
+Derniers échanges (dans les messages de l'utilisatrice, ce qui est entre *astérisques* est une action, le reste est ce qu'elle dit) :
+${txt}
+
+${force?'IMPORTANT : la scène en cours vient de se terminer. Ajoute-la à la Chronologie au passé et mets à jour la Situation actuelle.\n\n':''}Réécris les souvenirs COMPLETS et à jour de ${c.name}, avec exactement ces rubriques :
+📍 Situation actuelle : où, quand, ce qui vient de se passer, ce qui reste en suspens (4 lignes max)
+❤️ État actuel de la relation : leur lien aujourd'hui, la confiance, le numéro de l'étape d'Évolution atteinte si la fiche en contient (4 lignes max)
+🔑 Secrets : qui sait quoi, ce qui est révélé (avec date et raison), ce qui reste caché (5 lignes max)
+👤 L'utilisatrice : faits durables (7 lignes max)
+🧍 ${c.name} : faits durables absents de la fiche (7 lignes max)
+📅 Chronologie : événements TERMINÉS, dans l'ordre, une ligne par grand moment (10 lignes max, fusionne les plus anciens)
+✅ Déjà acquis : ce qu'il ne faut plus redemander, si ce n'est noté nulle part ailleurs (5 lignes max)
+🔜 À venir : projets pas encore réalisés, ou « Rien de prévu »
+😄 Blagues récurrentes (1 ligne)
 
 Règles :
-- Un rendez-vous ou projet qui a eu lieu dans les derniers échanges passe de « À venir » à « Chronologie ». Ne le laisse jamais dans « À venir ».
-- Garde tout ce qui était déjà dans « Déjà acquis » et ajoute les nouveautés : cette rubrique ne fait que grandir.
-- Dans « État actuel de la relation », garde la trace de chaque rapprochement : ne le fais jamais revenir en arrière, sauf si un vrai conflit a eu lieu dans l'histoire.
-- Note uniquement des faits importants et durables.${c.hot?'\n- Résume les moments intimes en une phrase sobre, sans détails explicites : ce qui s\'est passé et ce que ça change entre eux.':''}
-- Ne note PAS les gestes, attitudes, manies, jurons ou façons de parler de ${c.name} (ce qu'il boit, fume, regarde, ses silences, ses postures, ses phrases répétées).
-- Ne note pas les heures, numéros de chambre, pourcentages et autres détails sans importance, sauf pour situer un rendez-vous à venir.
-- Si deux versions se contredisent (deux voitures, deux adresses), garde la première établie.
-- Vérifie que chaque fait est exact et attribué à la bonne personne.
-- 40 lignes max, phrases courtes, en français.
+- Chaque information apparaît UNE SEULE fois, dans la rubrique la plus adaptée.
+- Réécris entièrement Situation actuelle et État actuel : supprime ce qui est dépassé.
+- Une question qui a reçu sa réponse n'est plus en suspens.
+- Un secret révélé, un conflit ou un pardon remplace l'ancienne version.
+- Pour un détail fixe (âge, adresse, voiture), garde la version établie, sauf changement clair dans l'histoire.
+- Un projet réalisé passe de À venir à Chronologie.
+- Vérifie que les jours se suivent. N'invente ni date ni raison : écris « non précisé ».
+- Vérifie que chaque fait est attribué à la bonne personne.
+- Ne fais pas reculer la relation, sauf vrai conflit.
+- Ne note ni gestes, ni tics, ni phrases répétées.${c.avoid?'\n- N\'utilise jamais ces expressions : '+c.avoid+'.':''}${c.hot?'\n- Résume les moments intimes en une phrase sobre, sans détails explicites.':''}
+- Phrases courtes, en français.
 
-Réponds uniquement avec la liste.`}]);
-    if(!nm.includes('Chronologie'))throw new Error('Souvenirs non mis à jour, réessaie');
+Réponds uniquement avec les souvenirs.`}]);
+    if(!nm.includes('Chronologie')||!nm.includes('Situation actuelle'))throw new Error('Souvenirs non mis à jour, réessaie');
     setMem(c.id,nm);
     return true;
   }catch(e){
