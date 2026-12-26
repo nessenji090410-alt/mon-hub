@@ -43,7 +43,7 @@ button:disabled{opacity:.6}
 .card small{color:var(--mu);display:block;margin-top:3px;font-size:12px}
 .msg{width:fit-content;max-width:84%;padding:11px 15px;border-radius:18px;margin:8px 0;white-space:pre-wrap;overflow-wrap:break-word;line-height:1.55}
 .me{cursor:pointer;background:var(--me);color:var(--met);margin-left:auto;border-bottom-right-radius:6px}
-.ai{background:var(--cd);border:1px solid var(--bd);border-bottom-left-radius:6px}
+.ai{cursor:pointer;background:var(--cd);border:1px solid var(--bd);border-bottom-left-radius:6px}
 .act{font-style:italic;color:var(--mu)}
 .me .act{color:var(--mea)}
 .dia{font-weight:500;color:var(--tx)}
@@ -275,7 +275,7 @@ Tes souvenirs de vos échanges passés :\n${mem(c.id)||'(aucun, c\'est le tout d
 async function callAI(messages){
   const key=S.get('key',''), model=S.get('model','');
   if(!key||!model)throw new Error('Ajoute ta clé API et le modèle dans ⚙️');
-  const extra=messages[0].role==='system'?{temperature:0.8,min_p:0.05}:{};
+  const extra=messages[0].role==='system'?{temperature:0.8,min_p:0.05,reasoning:{enabled:false}}:{};
   const go=async body=>{
     const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',
       headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
@@ -289,7 +289,9 @@ async function callAI(messages){
     let raw=j.error?.metadata?.raw; if(raw&&typeof raw!=='string')raw=JSON.stringify(raw);
     throw new Error((j.error?.message||'Le modèle n\'a pas répondu, réessaie dans un instant')+(raw?' — '+raw.slice(0,200):''));
   }
-  return j.choices[0].message.content||'(réponse vide, réessaie)';
+  const out=j.choices[0].message?.content;
+  if(!out||!out.trim())throw new Error('Réponse vide, réessaie');
+  return out;
 }
 
 async function startScene(){
@@ -450,6 +452,7 @@ Règles :
 - 40 lignes max, phrases courtes, en français.
 
 Réponds uniquement avec la liste.`}]);
+    if(!nm.includes('Chronologie'))throw new Error('Souvenirs non mis à jour, réessaie');
     setMem(c.id,nm);
     return true;
   }catch(e){
@@ -592,8 +595,6 @@ $('memBtn').onclick=()=>{
 
 home();
 </script>
-</body>
-</html>
 <script>
 const _editChar=editChar;
 editChar=function(id){
@@ -640,7 +641,6 @@ $('memBtn').onclick=()=>{
   main.appendChild(b);
 };
 </script>
-<style>.ai{cursor:pointer}</style>
 <script>
 main.addEventListener('click',e=>{
   const el=e.target.closest('.ai'); if(!el||!current)return;
@@ -655,3 +655,5 @@ main.addEventListener('click',e=>{
   }).catch(()=>alert('Copie impossible, réessaie'));
 });
 </script>
+</body>
+</html>
